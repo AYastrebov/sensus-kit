@@ -126,6 +126,7 @@ class Config(C.Structure): _fields_ = config_fields()
 class Point(C.Structure): _fields_ = [('id', C.c_int), ('x', C.c_int), ('y', C.c_int)]
 CAN = {n for n, _ in Host._fields_ + Config._fields_}
 PAGE = (SRC / 'qml/main.qml').read_text(encoding='utf-8')
+SMALL_SHOWS = 'property int viewX' in PAGE              # since 1.5.0 the small view has the phone's picture too, with a button on each side
 if args.map and 'map' not in CAN: sys.exit(f'--map: {SRC} has no map yet, it came with 1.3.0')
 if args.map == 'live' and 'map_w' not in CAN: sys.exit(f'--map live: {SRC} cannot do it, only our branch live-map')
 # the setting "driver_display_map": 1 a still when no route runs, 2 always (since 1.4.0), and the highest of our branch live-map is live
@@ -664,15 +665,24 @@ class Window(QObject):
         x, y, w, h, free = self.PLACES[state]
         self.layout = state
         self.set(safeX=x, safeY=y, safeWidth=w, safeHeight=h, freeY=free, layoutState=state)
-        self.picture.setPosition(QPoint(x, y)); self.picture.setSize(QRectF(0, 0, w, h).size())
+        if state == 3 and SMALL_SHOWS:                     # show() of shell.cpp: as high as what is free, in the middle
+            room, y, h, side = y + h - free, free, y + h - free, 112
+            whole, w = w, h * FULL_W // FULL_H
+            if w > whole - 2 * side: w = whole - 2 * side; h = w * FULL_H // FULL_W; y += (room - h) // 2
+            x += (whole - w) // 2
+        if SMALL_SHOWS: self.set(viewX=x, viewY=y, viewWidth=w, viewHeight=h)
+        self.at = x, y, w, h
+        self.picture.setPosition(QPoint(x, y)); self.picture.setSize(QRectF(0, 0, w, h).size()); self.picture.update()
         if state != 4: self.unit.pages = 0                 # next time it opens with the phone's picture again
-        self.unit.screen(int(state == 4 and not self.unit.pages))
+        self.unit.screen(int(self.open()))
+    def open(self): return (self.layout == 4 or SMALL_SHOWS) and not self.unit.pages
     def beat(self):
         u = self.unit
-        u.ui['dark'] = u.is_night()
+        if 'property int dark' in PAGE: u.ui['dark'] = u.is_night()
+        else: u.ui.pop('dark', None)                       # always dark since 1.6.0
         self.set(**u.ui, **u.set, **({'pages': u.pages} if 'property int pages' in PAGE else {}))
-        u.screen(int(self.layout == 4 and not u.pages))
-        show = self.layout == 4 and not u.pages and u.ui['projecting'] == 1 and u.frame is not None
+        u.screen(int(self.open()))
+        show = self.open() and u.ui['projecting'] == 1 and u.frame is not None
         if show and u.taken != u.decoded:
             u.taken, a = u.decoded, u.frame
             self.picture.image = QImage(a.data, a.shape[1], a.shape[0], a.shape[1] * 4, QImage.Format_RGB32).copy(); self.picture.update()
@@ -722,7 +732,10 @@ def test(app, unit, win):
     def tap(x, y): QTest.mouseClick(win.view, Qt.LeftButton, Qt.NoModifier, QPoint(int(x), int(y)))
     def on_phone(name):                                  # where a button of the phone lies in the window
         r, (w, h) = Demo.now.areas()[name].center(), unit.used
-        return 10 + r.x() * 748 / w, 56 + r.y() * 856 / h
+        x, y, wide, high = win.at
+        return x + r.x() * wide / w, y + r.y() * high / h
+    def knob(name):
+        k = win.root.findChild(QObject, name); c = k.mapToScene(QPoint(46, 46)); return c.x(), c.y()
     key = lambda k: QTest.keyClick(win.view, k)
     check('the page loads without a complaint', not win.problems, win.problems)
     check('from the greeting to pictures', until(lambda: unit.stage == RUNNING and win.picture.isVisible() and unit.decoded > 30, 20), (unit.stage, unit.decoded, unit.ui['head']))
@@ -753,7 +766,14 @@ def test(app, unit, win):
     key(Qt.Key_N); key(Qt.Key_D); check('night and driving are told', until(lambda: d.night == 1 and d.driving == 27, 3), (d.night, d.driving))
     key(Qt.Key_V); check('the voice button', until(lambda: 'voice' in d.keys, 3), d.keys)
     wait(500); shot('3-night')
-    key(Qt.Key_T); check('on the tile the picture goes', until(lambda: not win.picture.isVisible() and unit.ui['projecting'] == 0, 3)); wait(200); shot('4-tile')
+    if SMALL_SHOWS:
+        key(Qt.Key_T); n = unit.decoded; x, y, wide, high = win.at
+        check(f'on the tile the picture goes on, smaller: {wide}x{high}', until(lambda: unit.decoded > n + 20, 3) and win.picture.isVisible() and x > 100 and y >= 499 and y + high <= 896 and abs(wide * 856 - high * 748) < 1000, win.at); wait(200); shot('4-tile')
+        n = d.touched; QTest.mousePress(win.view, Qt.LeftButton, Qt.NoModifier, QPoint(x + wide // 4, y + high // 2)); ok = until(lambda: d.spots, 3); px, py = (d.spots or [(0, 0, 0)])[0][:2]
+        check('a finger on it arrives where it is put', ok and abs(px - w / 4) < 4 and abs(py - h / 2) < 4, d.spots); QTest.mouseRelease(win.view, Qt.LeftButton, Qt.NoModifier, QPoint(x + wide // 4, y + high // 2)); until(lambda: not d.spots, 3)
+        tap(*knob('smallFull')); check('its button makes it full', until(lambda: win.layout == 4, 3)); key(Qt.Key_T)
+    else:
+        key(Qt.Key_T); check('on the tile the picture goes', until(lambda: not win.picture.isVisible() and unit.ui['projecting'] == 0, 3)); wait(200); shot('4-tile')
     if args.map: n = unit.map_decoded; wait(1500); check('the map goes on meanwhile', unit.map_decoded > n + 1 and win.map.isVisible(), unit.map_decoded - n)
     n = unit.decoded; key(Qt.Key_F); check('and comes back', until(lambda: win.picture.isVisible() and unit.decoded > n + 5, 5))
     tap(*on_phone('exit')); check('the way out leads to the app', until(lambda: not win.picture.isVisible(), 3)); wait(200); shot('5-app')
@@ -765,7 +785,7 @@ def test(app, unit, win):
         unit.command(12, MAP_SETTING); check('and comes back', until(lambda: win.map.isVisible(), 5))
     tap(634, 862); wait(300); shot('7-log')
     if 'property int pages' in PAGE:
-        tap(134, 862); wait(300); tap(234, 436); until(lambda: win.picture.isVisible(), 5); key(Qt.Key_T); wait(300); gear = win.root.findChild(QObject, 'gear'); c = gear.mapToScene(QPoint(46, 46)); tap(c.x(), c.y())
+        tap(134, 862); wait(300); tap(234, 436); until(lambda: win.picture.isVisible(), 5); key(Qt.Key_T); wait(300); tap(*knob('smallGear' if SMALL_SHOWS else 'gear'))
         check('the gear of the small view opens the settings, not the phone', until(lambda: win.layout == 4 and unit.pages == 1, 3) and not win.picture.isVisible(), (win.layout, unit.pages)); wait(300); shot('8-gear')
         unit.command(13, 0); check('and from there back to the phone', until(lambda: win.picture.isVisible(), 5))
     old = Demo.now; unit.set['resolution'] = 480 if not args.portrait else 720; unit.command(1, 0)
