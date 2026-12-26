@@ -15,6 +15,7 @@ Apps in Rust + Slint for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 
 - `skills/sensus-slint`: an agent skill for making and changing Rust + Slint apps here. Read its `SKILL.md` for such work;
   `scripts/new-app.py` starts an app in `apps` and copies the host from `slint-showcase`, so after a change to that host, its
   Makefile or the skill, make a trial app, run its tests (12 PASS lines) and delete it.
+- `images/`: the pictures of the READMEs. After a change to a screen: `make shots` in the showcase, then copy `build/shots/*.png` here.
 - `third_party/bearssl`: BearSSL (MIT), for the showcase's Car page. Keep it unmodified.
 - `OpenIHU/sdk`: other people's code (x119/OpenIHU, MIT). Keep it unmodified.
 
@@ -64,7 +65,7 @@ The source must match each published package (GPL), so a release is a tag here a
 1. Raise `Version` (a whole number; no update is offered without it) and `VersionName` in `app.conf`, and for the showcase `version` in `Cargo.toml`.
 2. `make test`, then commit, then `make dist` from the clean commit.
 3. Tag that commit `slint-showcase-<VersionName>` or `stopwatch-<VersionName>` and push it with the tag. Never move a tag that has a published package.
-4. Go on in `sensus-apps`: its `AGENTS.md` has the steps. New pictures for it: `make shots` in the showcase.
+4. Go on in `sensus-apps`: its `AGENTS.md` has the steps. It has copies of a few pictures.
 
 A new app also needs its ID in the rules above and a row in `README.md`.
 

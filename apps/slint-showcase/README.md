@@ -10,9 +10,9 @@ a large one for the full screen. The **About** page shows how fast the unit draw
 
 | Open tile | Controls | Gauges | Car |
 |---|---|---|---|
-| ![Open tile](https://github.com/AYastrebov/sensus-apps/raw/main/images/showcase-tile.png) | ![Controls](https://github.com/AYastrebov/sensus-apps/raw/main/images/showcase-controls.png) | ![Gauges](https://github.com/AYastrebov/sensus-apps/raw/main/images/showcase-gauges.png) | ![Car](https://github.com/AYastrebov/sensus-apps/raw/main/images/showcase-car.png) |
+| ![Open tile](https://github.com/AYastrebov/sensus-slint/raw/main/images/showcase-tile.png) | ![Controls](https://github.com/AYastrebov/sensus-slint/raw/main/images/showcase-controls.png) | ![Gauges](https://github.com/AYastrebov/sensus-slint/raw/main/images/showcase-gauges.png) | ![Car](https://github.com/AYastrebov/sensus-slint/raw/main/images/showcase-car.png) |
 
-From the PC simulator. [All pictures](https://github.com/AYastrebov/sensus-apps#slint-showcase)
+From the PC simulator. [All pictures](https://github.com/AYastrebov/sensus-slint#screenshots)
 
 **Beta.** Version 0.1.0 ran in one car, with an IHU 3.2: it installed, opened, drew its pages and took touches. Later versions have run in a PC
 simulator only. Use it while parked. The app does not change the car's settings. It goes online only when

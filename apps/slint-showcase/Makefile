@@ -71,7 +71,7 @@ look: pkg
 	$(ROOT)/sim/ihu_look.py . $(STEPS)
 test: pkg
 	uv run --no-project --python 3.13 --with PySide6-Essentials --with pillow tests/run.py $(PKG) build/test $(ONLY)
-# pictures for the README of the store repository
+# pictures for the README: copy them to images/ at the root
 shots: pkg
 	uv run --no-project --python 3.13 --with pillow tests/shots.py $(PKG) build/shots
 THIRD-PARTY.md: Cargo.lock licences.py $(wildcard host/net) $(if $(BEARSSL),$(BEARSSL)/LICENSE.txt) ui/fonts/LICENSE.txt ; python3 licences.py

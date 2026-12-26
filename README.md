@@ -10,9 +10,9 @@ It is made so that a coding agent can build a good app with it, and works as wel
 
 | Open tile | Controls | Gauges | Themes |
 |---|---|---|---|
-| ![Open tile](https://github.com/AYastrebov/sensus-apps/raw/main/images/showcase-tile.png) | ![Controls](https://github.com/AYastrebov/sensus-apps/raw/main/images/showcase-controls.png) | ![Gauges](https://github.com/AYastrebov/sensus-apps/raw/main/images/showcase-gauges.png) | ![Theme](https://github.com/AYastrebov/sensus-apps/raw/main/images/showcase-theme-night.png) |
+| ![Open tile](images/showcase-tile.png) | ![Controls](images/showcase-controls.png) | ![Gauges](images/showcase-gauges.png) | ![Theme](images/showcase-theme-night.png) |
 
-The Slint Showcase in the PC simulator.
+The Slint Showcase in the PC simulator. [More screenshots](#screenshots)
 
 **State:** beta. Showcase 0.1.0 ran in one car, with an IHU 3.2. Everything later has run in the simulator only, as far as we know.
 
@@ -38,6 +38,33 @@ What has been tried in a car, and what to do if a unit keeps restarting, is in t
 | `sim/` | the simulator: runs the real ARM program, uses it by the names on its screen, prints a screen as text, finds mistakes in it, and plays a unit that fails |
 | `tools/` | makes the manifest, and checks a program for the older processor of the IHU 3.0 |
 | `OpenIHU/sdk`, `third_party/bearssl` | the parts of the [OpenIHU SDK](https://github.com/x119/OpenIHU) and [BearSSL](https://www.bearssl.org) that the apps use. Both MIT, unmodified |
+
+## Screenshots
+
+**Slint Showcase**, 0.1.8-beta. Each page is made of the component kit.
+
+| | | |
+|---|---|---|
+| ![Open tile](images/showcase-tile.png) | ![Controls page](images/showcase-controls.png) | ![Motion page](images/showcase-motion.png) |
+| The open tile on the home screen | **Controls:** buttons, sliders, switches, choices | **Motion:** easing curves and other animations |
+| ![On-screen keyboard](images/showcase-keyboard.png) | ![Number pad](images/showcase-numbers.png) | ![Work on a second thread](images/showcase-thread.png) |
+| **Keyboard:** appears with a text field, has accented letters; the note is kept | **Number pad** for number fields | **Second thread:** slow work while the screen goes on moving |
+| ![Gauges page](images/showcase-gauges.png) | ![Lists page](images/showcase-lists.png) | ![About page](images/showcase-about.png) |
+| **Gauges:** a dial and bars, with made-up values | **Lists:** scroll, choose, add, remove | **About:** how fast the unit draws |
+| ![Night theme in blue](images/showcase-theme-night.png) | ![Light theme in orange](images/showcase-theme-light.png) | ![Teal theme with square corners](images/showcase-theme-square.png) |
+| **Theme:** night, in blue | **Theme:** light, in orange | **Theme:** teal, with square corners |
+| ![Car page](images/showcase-car.png) | ![Position](images/showcase-position.png) | ![The unit's settings](images/showcase-unit.png) |
+| **Car:** an internet test | **Car:** the position, here of the Brandenburg Gate | **Car:** driving, and the unit's settings |
+| ![Blocked connection](images/showcase-blocked.png) | | |
+| **Car:** what it says when the unit lets nothing out | | |
+
+**Stopwatch**, 0.1.4-beta, in plain QML.
+
+| ![Open tile](images/stopwatch-tile.png) | ![Full screen](images/stopwatch-full.png) |
+|---|---|
+| The open tile, running | Full screen, with all laps |
+
+All from the PC simulator; the speed on the About page is the PC's.
 
 ## Make your own app
 
