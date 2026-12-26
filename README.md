@@ -55,4 +55,4 @@ An app goes to people through a repository for Homebrew: see its [sample reposit
 ## Licences
 
 The showcase, its component kit and apps made from them are under the [GPL 3.0](LICENSE), because they use Slint under it. The host, `src/unit.rs` and the Stopwatch are MIT: files say so with
-`SPDX-License-Identifier: MIT`. For an app without the GPL, start from the Stopwatch. Other people's parts: [showcase](apps/slint-showcase/THIRD-PARTY.md), [Stopwatch](apps/stopwatch-tile/THIRD-PARTY.md).
+`SPDX-License-Identifier: MIT`. Everything of ours without such a mark, also the simulator and the tools, is under the GPL. For an app without the GPL, start from the Stopwatch. Other people's parts: [showcase](apps/slint-showcase/THIRD-PARTY.md), [Stopwatch](apps/stopwatch-tile/THIRD-PARTY.md).
