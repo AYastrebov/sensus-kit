@@ -128,10 +128,13 @@ CAN = {n for n, _ in Host._fields_ + Config._fields_}
 PAGE = (SRC / 'qml/main.qml').read_text(encoding='utf-8')
 if args.map and 'map' not in CAN: sys.exit(f'--map: {SRC} has no map yet, it came with 1.3.0')
 if args.map == 'live' and 'map_w' not in CAN: sys.exit(f'--map live: {SRC} cannot do it, only our branch live-map')
-# the setting's 2 is "always" in the app since 1.4.0, and "live" in our branch
-ALWAYS = 'map_w' not in CAN and bool(re.search(r'"driver_display_map", &g_set\.map, 0, 2', (SRC / 'src/settings.c').read_text(encoding='utf-8')))
+# the setting "driver_display_map": 1 a still when no route runs, 2 always (since 1.4.0), and the highest of our branch live-map is live
+m = re.search(r'"driver_display_map", &g_set\.map, 0, (\d)', (SRC / 'src/settings.c').read_text(encoding='utf-8'))
+MOST = int(m[1]) if m else 0
+LIVE_IS = MOST if 'map_w' in CAN else -1
+ALWAYS = MOST >= 2 and LIVE_IS != 2
 if args.map == 'always' and not ALWAYS: sys.exit(f'--map always: {SRC} cannot do it, it came with 1.4.0')
-MAP_SETTING = {None: 0, 'still': 1, 'always': 2, 'live': 2}[args.map]
+MAP_SETTING = {None: 0, 'still': 1, 'always': 2, 'live': LIVE_IS}[args.map]
 STILL, STILL_EVERY, STILL_PACE, LIVE = 100, 2.5, .4, (640, 480)      # what the car makes of a picture there; src/dim.c, src/map.c; src/plane.c
 
 IDLE, VERSION, TLS, AUTH, DISCOVERY, CHANNELS, RUNNING, ENDED, FAILED = range(9)
@@ -305,7 +308,7 @@ class Unit:
             if mine != generation or codec is None:
                 if mine != generation: taken_at, empty = 0, None
                 mine, codec = generation, av.CodecContext.create('h264', 'r'); codec.thread_count = 1; codec.flags |= 0x80000
-            begun, live = time.monotonic(), self.map_live and self.set['map'] == 2
+            begun, live = time.monotonic(), self.map_live and self.set['map'] == LIVE_IS
             if is_config: config = b
             else:
                 try:
@@ -327,6 +330,7 @@ class Unit:
                 except av.error.FFmpegError as e:
                     log(f'map decoder: {e}; a whole picture is asked for')
                     codec = None; self.map_again()
+                if not self.map_wanted() or self.stage != RUNNING: self.map_frame = None     # switched off while this one was decoded
                 time.sleep(max(0, time.monotonic() - begun if live else STILL_PACE - (time.monotonic() - begun)))
             if generation == self.generation: self.map_done(1)
     def map_wanted(self): return bool(self.set.get('map') and self.set['display'])
@@ -377,7 +381,7 @@ class Unit:
         c = Config(width=w, height=h, fps=S['fps'], margin_w=w - used_w, margin_h=h - used_h, dpi=160 * used_w * S['size'] // (FULL_W * 100), touch_w=used_w, touch_h=used_h,
                    unacked=4 if not args.phone or args.phone == 'adb' else 8, mic=S['mic'], protocol=args.protocol, name=b'Android Auto+', version=VERSION_NAME.encode(), seed=(C.c_ubyte * 32)(*os.urandom(32)))
         if 'map' in CAN and self.map_wanted(): c.map_dpi = args.map_dpi
-        self.map_live = 'map_w' in CAN and self.set['map'] == 2
+        self.map_live = self.set.get('map') == LIVE_IS
         if 'map_w' in CAN: c.map_w = LIVE[0] if self.map_live else 480
         with self.lock:
             self.generation += 1; self.decoded = self.map_decoded = self.map_shown = self.map_on = 0; self.frame = self.map_frame = None; self.later.clear(); self.fingers.clear(); self.music = False
