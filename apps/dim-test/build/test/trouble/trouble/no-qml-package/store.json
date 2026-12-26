@@ -1,8 +1,0 @@
-{
-  "version": "0.1.0-beta",
-  "summary": "Test, not yet tried in a car. Draws a pattern on the 12.3-inch driver display for ten seconds. Only while parked.",
-  "author": "AYastrebov",
-  "ihu": [
-    "3.2"
-  ]
-}

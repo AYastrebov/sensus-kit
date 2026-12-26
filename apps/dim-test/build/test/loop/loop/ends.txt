@@ -1,5 +1,0 @@
----- 297 s after the start of the unit
-sim: not implemented (stops if called): qt5core.dll!?childEvent@QObject@@MAAXPAVQChildEvent@@@Z, qt5core.dll!?connectNotify@QObject@@MAAXABVQMetaMethod@@@Z, qt5core.dll!?customEvent@QObject@@MAAXPAVQEvent@@@Z, qt5core.dll!?disconnectNotify@QObject@@MAAXABVQMetaMethod@@@Z, qt5core.dll!?event@QObject@@UAA_NPAVQEvent@@@Z, qt5core.dll!?eventFilter@QObject@@UAA_NPAV1@PAVQEvent@@@Z, qt5core.dll!?qt_metacall@QObject@@UAAHW4Call@QMetaObject@@HPAPAX@Z, qt5core.dll!?qt_metacast@QObject@@UAAPAXPBD@Z, qt5core.dll!?staticMetaObject@QObject@@2UQMetaObject@@B
-   0.009 [guard] the last 3 starts right after the unit's own ended early: staying out of the way until the unit has run for five minutes
-sim: app exited with code 0
-sim: 0 frames, 0 problems
