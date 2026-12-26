@@ -264,6 +264,9 @@ newest = lambda d: (sorted((struct.unpack('<I', f.read_bytes()[4:8])[0], text(f.
 TIMED = {
     # out of sight 0.15 s after the last key, and the end before the 0.7 s after which it would be saved anyway
     'note: saved when the app is hidden': (END + NOTE + type_(3, 'h', 'i') + '--state 3.4,2 --exit-after 3.7', {}, lambda d, log: newest(d) == b'hi' or newest(d)),
+    'note: saved when the unit closes the app': (END + NOTE + type_(3, 'h', 'i') + '--close-at 3.4', {}, lambda d, log: newest(d) == b'hi' or newest(d)),
+    'memory: the app is told once each time it gets short': (FULL + '--memory 0.1,69 --memory 2.5,70 --memory 5,89 --memory 7,90 --memory 9.5,60 --memory 12,95 --exit-after 14.5', {},
+        lambda d, log: [w for w in re.findall(r'\[host\] memory of the unit in use: (\d+)', log.split('--exit-after reached')[0])] == ['70', '90', '95'] or re.findall('memory of the unit.*', log)),
     'a resting finger selects nothing': (END + '--hold 2.3,130,560,133,563,0.4 ' + type_(3.4, 'h', 'done') + '--exit-after 5', {'note.a': record(7, LONG)},
                                          lambda d, log: len(newest(d)) == 16 and newest(d).replace(b'h', b'', 1) == LONG or newest(d)),
     'backspace after a slide off it': (END + NOTE + f'--hold 3,{KEYS["back"][0]},{KEYS["back"][1]},400,300,0.8 --exit-after 6.5', {'note.a': record(7, LONG)}, lambda d, log: 0 < len(newest(d)) < 15 or newest(d)),

@@ -128,6 +128,27 @@ static void describe(bool collapsed)
   ivi.describe(sysui, &s[0], &s[1], &s[2], 0, 0, 0, 0, 0);
 }
 
+/* The unit's QtArbiter looks at the same number: from 70 % on it asks apps to free memory, from 90 % to end, from 95 % it ends them (read in
+ * the code of a 3.2). Its own message comes through a class that no car has shown to work, so the app looks for itself, with a plain system call.
+ * 0, or the percentage when a step has just been reached. */
+static int memory_step()
+{
+  static void (*ask)(void *);
+  static int tried, before;
+  if (!tried) {
+    tried = 1;
+    HANDLE core = LoadLibraryW(L"coredll.dll");
+    ask = core ? (void (*)(void *))GetProcAddressW(core, L"GlobalMemoryStatus") : 0;
+    if (!ask) ihu_log(L"[host] memory use is not known");
+  }
+  if (!ask) return 0;
+  DWORD m[8] = { sizeof m };                             /* MEMORYSTATUS: its size, percent in use, and six sizes in bytes */
+  ask(m);
+  int now = m[1] >= 90 ? 2 : m[1] >= 70 ? 1 : 0, was = before;
+  before = now;
+  return now > was ? (int)m[1] : 0;
+}
+
 /* ---- the object that gets Qt's signals ---- */
 
 /* What moc would write for the five slots, checked against moc-qt5's output for the same class. */
@@ -163,6 +184,8 @@ public:
   void onDid() { changing = false; look(); ivi.did_done(sysui, 0 /* drawn */); settle = SETTLE; }
   void onDraw() { undrawn = 0; screen_draw(); }
   void onFrame() { if (!frames++) ihu_log(L"[host] first frame"); }
+  /* The unit has closed the app. The window goes nowhere any more; what the app holds is given back. */
+  void end() { ihu_log(L"[host] closed"); app_end(shown); shown = false; }
   void onTouch(int kind, int x, int y) { app_touch(kind, x - place.x, y - place.y); }
 
   void begin()
@@ -188,7 +211,10 @@ protected:
       }
     }
     if (beats % 500 == 50) copy_news();                  /* every ten seconds */
-    if (beats % 50 == 0) guard_beat();
+    if (beats % 50 == 0) {
+      guard_beat();
+      if (int percent = memory_step()) { ihu_log(L"[host] memory of the unit in use: %d %%", percent); app_short(percent); }
+    }
     app_poll();
     if (!shown) return;
     /* The next picture is made only when Qt has shown the last one. Else an app that needs longer than a beat for a
@@ -407,6 +433,7 @@ extern "C" int ihu_main(void)
   shell->begin();
   ihu_log(L"[host] running");
   int code = QGuiApplication::exec();
+  shell->end();
   guard_clear();                                         /* the unit has closed the app, or it has closed itself: no failure */
   return code;
 }

@@ -21,6 +21,8 @@ void app_touch(int kind, int x, int y);
 void app_tick(void);        /* while the app is on the screen */
 void app_poll(void);        /* always */
 void app_hidden(void);      /* it has left the screen */
+void app_short(int percent); /* the unit runs short of memory */
+void app_end(int shown);    /* the last call: the unit closes the app */
 int app_draw(unsigned short *pixels, unsigned stride, unsigned lines, int *from, int *to);
 #ifdef __cplusplus
 }

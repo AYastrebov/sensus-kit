@@ -131,6 +131,11 @@ class TileSim(S.Sim):
         print(f'sim: thread priority {n}')
         return 1
 
+    def GlobalMemoryStatus(self, p, *_):
+        load = next((int(v) for t, v in reversed(self.o.memory) if t <= self.now()), 50)
+        if self.r32(p) != 32: self.problem('GlobalMemoryStatus: the size is not set')
+        self.wr(p, struct.pack('<8I', 32, load, 1 << 30, (1 << 30) // 100 * (100 - load), 0, 0, 1 << 31, 1 << 30))
+
     # ---- which stand-in answers ----
     def find(self, dll, name):
         if name == 'qt_next':
@@ -876,6 +881,7 @@ def main():
                     help='drives: the car says so. deaf: it takes no listener. night, dusk: from the start, from the second question on. dies, dies-later: the first or second question for the night setting ends the app. no-leave, busy: the second sound output is refused, at once or later. '
                     'no-sound: none opens. stuck: it never ends. dumb: no speech. no-text: speech starts and takes no text')
     ap.add_argument('--gps', type=nums(2), metavar='LAT,LON', help='the position, once a second; without it none ever comes')
+    ap.add_argument('--memory', action='append', default=[], type=nums(2), metavar='T,PERCENT', help='how much of the unit\'s memory is in use from then on; 50 before; in the order of time')
     ap.add_argument('--uptime', type=float, default=600, help='seconds the unit has been on when the app starts')
     ap.add_argument('--exit-after', type=float)
     ap.add_argument('--close-at', type=float, help='seconds after which Qt ends the app in good order; --exit-after ends it as a crash would')

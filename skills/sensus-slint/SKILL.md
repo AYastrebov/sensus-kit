@@ -48,11 +48,13 @@ It is made of the same kit. The app is GPL-3.0.
 
 ## How the pieces meet
 
-- **Host to app:** `host/` calls `src/shell.rs`, which calls the `Hooks` in `src/lib.rs`: `start`, and if needed `tick`, `hidden`, `placed`, `speed`. All
+- **Host to app:** `host/` calls `src/shell.rs`, which calls the `Hooks` in `src/lib.rs`: `start`, and if needed `tick`, `hidden`, `short`, `placed`, `speed`. All
   run on one thread, the GUI's: a `start` or callback that takes long freezes the unit's screen.
 - **Files:** `unit::save(name, bytes)` and `unit::load(name)` in `src/unit.rs` survive updates and a power cut. Check what you load: an older
   version of the app may have written it. For what changes with every key or tap use `unit::later`, which writes once, a moment after the last
-  change or when the app leaves the screen.
+  change, or when the app leaves the screen or is closed by the unit.
+- **The unit may end the app at any time**, without a word when memory is short. Keep nothing only in memory that the user would miss. `hidden` also runs when the unit closes a visible app: stop
+  listeners and sound there. If the app holds much that can be loaded again, let go of it in `short`. In the simulator: `--close-at 4`, `--memory 2,75`.
 - **Slow work:** `unit::background(work, news)` runs `work` on a second thread and brings progress and result back to the GUI thread. Slint
   objects stay on the GUI thread; `apps/slint-showcase/src/lib.rs` has an example with a Stop button. Keep the `Task`
   until `News::Done`, or a second tap starts the work twice.

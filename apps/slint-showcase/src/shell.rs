@@ -15,8 +15,11 @@ pub trait Hooks {
     fn start(ui: &Main);
     /// About fifty times a second while the app can be seen. Most apps do not need it.
     fn tick(_: &Main) {}
-    /// The app has left the screen. What `unit::later` holds is saved by then.
+    /// The app has left the screen, or the unit closes it. What `unit::later` holds is saved by then.
     fn hidden(_: &Main) {}
+    /// The unit runs short of memory: `percent` of it is in use, 70 or more. Let go of what can be made or loaded again. From 90 on the
+    /// unit may end the app at any moment. Called once at 70 and once at 90, and again only after it has fallen below.
+    fn short(_: &Main, _percent: i32) {}
     /// The place on the screen has changed, in pixels.
     fn placed(_: &Main, _x: i32, _y: i32, _w: u32, _h: u32) {}
     /// The speed of drawing over the last second; None when another page has come up and measuring starts anew.
@@ -162,6 +165,16 @@ fn look(ui: &Main, window: &Rc<MinimalSoftwareWindow>) {
 #[no_mangle] pub extern "C" fn app_hidden() {
     if let Some(a) = shell() { <crate::AppHooks as Hooks>::hidden(&a.ui) }
     unit::flush(); // last: the app may have put something aside just now
+}
+
+#[no_mangle] pub extern "C" fn app_short(percent: i32) {
+    unit::flush();
+    if let Some(a) = shell() { <crate::AppHooks as Hooks>::short(&a.ui, percent) }
+}
+/// The unit closes the app. The user's data first: nobody knows how long the unit waits.
+#[no_mangle] pub extern "C" fn app_end(shown: i32) {
+    unit::flush();
+    if shown != 0 { app_hidden() }
 }
 
 /// Moves timers and animations on.

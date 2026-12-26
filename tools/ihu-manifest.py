@@ -35,6 +35,20 @@ def main(conf, folder):
         sys.exit(f'PackageID {pid:#x} is outside 0x50-0xFF')
     if not re.fullmatch(r'\d{8}[A-Z]{2}', c['PartNumber']):
         sys.exit('PartNumber must be 8 digits and 2 letters')
+    # the limits that an IHU 3.2 checks before it installs a package
+    def number(key, default, low, high):
+        v = c.get(key, default)
+        if not re.fullmatch(r'[0-9]+', v) or not low <= int(v) <= high:
+            sys.exit(f'{key} must be a whole number from {low} to {high}, not "{v}"')
+        return int(v)
+    version = number('Version', '', 1, 0x7FFFFFFF)
+    memory = number('MemoryKB', '10240', 10240, 0x3FFFFF)
+    category = number('Category', '3', 0, 3)
+    audio = number('AudioPriority', '1', 0, 3)
+    if not c['ApplicationName']:
+        sys.exit('ApplicationName is empty')
+    if not re.fullmatch(r'.{1,30}\.exe', c['ViewProcess']):
+        sys.exit('ViewProcess must end in .exe, with 1 to 30 characters before that')
     files = {'ViewProcessName': c['ViewProcess'], 'IconPath': 'app_pane.png', 'IconPathOTA': 'icon.png',
              'IconPathMinimized': 'mini.png', 'AppIcon': 'tile.png'}
     for f in files.values():
@@ -47,9 +61,9 @@ def main(conf, folder):
     q = lambda k, v: f'{k} = "{v}"'
     out = ['[Common]', 'FormatVersion = 4', f'PackageID = 0x{pid:08X}', q('PartNumber', c['PartNumber']),
            q('ApplicationName', name), q('LegacyName', name), 'QtVersionRequirement = 511',
-           f'ApplicationCategory = {c.get("Category", 3)}', 'EnableMaximizedTile = 1',
-           f'AudioOutputPriority = {c.get("AudioPriority", 1)}', f'ApplicationVersion = {int(c["Version"])}',
-           f'UseApplicationMemory = {c.get("MemoryKB", 10240)}']
+           f'ApplicationCategory = {category}', 'EnableMaximizedTile = 1',
+           f'AudioOutputPriority = {audio}', f'ApplicationVersion = {version}',
+           f'UseApplicationMemory = {memory}']
     out += [q(k, files[k]) for k in ('ViewProcessName', 'IconPath', 'IconPathOTA', 'IconPathMinimized')]
     for lang in NAMES:
         out += ['', f'[ApplicationName{lang}]', q('ApplicationName', name)]
@@ -60,7 +74,7 @@ def main(conf, folder):
     (Path(folder) / 'ManifestFile.ini').write_bytes(b'\xff\xfe' + '\n'.join(out).encode('utf-16-le'))
     store = {'version': c['VersionName'], 'summary': c['Summary'], 'author': c['Author'], 'ihu': c['IHU'].split()}
     (Path(folder) / 'store.json').write_text(json.dumps(store, indent=2, ensure_ascii=False) + '\n', encoding='utf-8')
-    print(f'manifest: {name}, 0x{pid:08X}, version {c["VersionName"]} ({c["Version"]})')
+    print(f'manifest: {name}, 0x{pid:08X}, version {c["VersionName"]} ({version})')
 
 
 if __name__ == '__main__':

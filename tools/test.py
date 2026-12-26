@@ -49,9 +49,19 @@ def manifests():
         ('a service', 'no services', dict(conf={'ServiceProcessName1': 'fuel.exe'})), ('a service in small letters', 'no services', dict(conf={'serviceprocessname': 'fuel.exe'})),
         ('an unknown key', 'not known: Verson', dict(conf={'Verson': '8'})), ('an ID too low', 'outside', dict(conf={'PackageID': '0x4F'})), ('an ID too high', 'outside', dict(conf={'PackageID': '0x100'})),
         ('a bad part number', 'PartNumber', dict(conf={'PartNumber': '99000191A'})), ('no icon', 'mini.png is not in', dict(without=('mini.png',))), ('no program', 'fuel.exe is not in', dict(without=('fuel.exe',))),
+        ('version 0', 'Version', dict(conf={'Version': '0'})), ('a version that is no number', 'Version', dict(conf={'Version': '1.2'})), ('an empty name', 'ApplicationName', dict(conf={'ApplicationName': ''})),
+        ('too little memory', 'MemoryKB', dict(conf={'MemoryKB': '10239'})), ('too much memory', 'MemoryKB', dict(conf={'MemoryKB': '4194304'})),
+        ('a category out of range', 'Category', dict(conf={'Category': '4'})), ('an audio priority out of range', 'AudioPriority', dict(conf={'AudioPriority': '4'})),
+        ('a program without .exe', 'ViewProcess', dict(conf={'ViewProcess': 'fuel.bin'}, files={'fuel.bin': b'MZ'}, without=('fuel.exe',))),
+        ('a program with a long name', 'ViewProcess', dict(conf={'ViewProcess': 'f' * 31 + '.exe'}, files={'f' * 31 + '.exe': b'MZ'}, without=('fuel.exe',))),
         ('a second program', 'helper.bin: a package holds one', dict(files={'qml/helper.bin': b'MZ\x90'}))]:
         d, code, out = package(name.replace(' ', '-'), **args)
-        check(f'manifest refuses {name}', code and said in out and not (d / 'ManifestFile.ini').exists(), out)
+        check(f'manifest refuses {name}', code and said in out and 'Traceback' not in out and not (d / 'ManifestFile.ini').exists(), out)
+    long = 'f' * 30 + '.exe'
+    d, code, out = package('limits', dict(Version='1', MemoryKB='4194303', Category='0', AudioPriority='3', ViewProcess=long), {long: b'MZ'}, ('fuel.exe',))
+    check('manifest: the last values that the unit takes', code == 0, out)
+    d, code, out = package('least-memory', dict(MemoryKB='10240'))
+    check('manifest: the least memory that the unit takes', code == 0, out)
 
 
 def a9():

@@ -1,8 +1,9 @@
 /* SPDX-License-Identifier: MIT
  * Keeps an app that fails from taking the unit down at every start.
  *
- * The unit starts by itself only what a manifest names as a service, and ours name none. But Homebrew's "Start with car" can open any app
- * after each start of the unit. So a start within five minutes of the unit's own is counted in data\starts, and the count goes when
+ * The unit starts the services that a manifest names at every boot, and ours name none. But its QtArbiter can also resume up to four ordinary
+ * apps when another program of the unit asks (read in its code; whether that happens after a restart is not known), and Homebrew's "Start with car"
+ * can open any app after each start of the unit. So a start within five minutes of the unit's own is counted in data\starts, and the count goes when
  * the app has run for half a minute or was closed in good order. After three that did not get there, the app does nothing in those five minutes:
  * no Qt, no HMI, no drawing. Opened later, it is a person who tries again, and the app starts as always.
  * The count belongs to one build of the program, so an update gets its own tries. An empty file is a count that a full disk did not take: it holds too.

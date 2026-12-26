@@ -26,7 +26,7 @@ Linux with clang, lld, llvm, make, rustup and uv; ImageMagick for icons. `rust-t
 
 ```sh
 make -C OpenIHU/sdk libs            # once per clone
-make -C apps/slint-showcase test    # builds, then scripted runs; must end in "97 of 97 passed", in about 4 min; needs internet; ONLY=gps for a part, SHARD=1/4 for a quarter
+make -C apps/slint-showcase test    # builds, then scripted runs; must end in "99 of 99 passed", in about 4 min; needs internet; ONLY=gps for a part, SHARD=1/4 for a quarter
 make -C apps/stopwatch-tile test    # expect 6 PASS lines
 python3 tools/test.py               # after a change to tools, a Makefile, new-app.py or icons.py
 sim/ihu_cover.py apps/slint-showcase    # which lines no test runs, about 7 min
@@ -41,7 +41,8 @@ launcher, or speed on a unit. So far Showcase 0.1.0 has run in one car, with an 
 any other version until somebody reports a run in a car, with the IHU version.
 
 GitHub runs all of this for each push to `main` and each pull request (`.github/workflows/tests.yml`), in a Fedora 45 container, and prints the SHA-256 of the programs it built.
-The `online` job uses real sites, which do not always answer: read its log before you call it a fault. Failed jobs keep their logs and pictures as a download for a week.
+The `online` job uses real sites, which do not always answer: read its log before you call it a fault. A rare `access violation` in a second thread can be the emulator's: Unicorn 2.1.4 stopped
+by its timer, as `CreateThread` in `sim/ihu-tile-sim.py` does every 4 ms, spoiled 10 of 1124 runs of BearSSL's SHA-512, and none of 1156 without the timer (PC, 2026-12-26). Run the test again before you look for a fault in the app. Failed jobs keep their logs and pictures as a download for a week.
 A test must not depend on how fast the computer is: wait for what is on the screen or in the log, or take several pictures, and leave a run some seconds after the last thing it checks.
 
 ## Rules that keep a unit working
