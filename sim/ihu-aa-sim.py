@@ -14,7 +14,8 @@ and nothing here says how the unit's decoder, USB driver, sound, driver's displa
                                      then menu: Start head unit server
   ihu-aa-sim.py --phone 192.168.1.7  the same over Wi-Fi
   ihu-aa-sim.py --portrait           asks for 720x1280 (where the app itself cannot, a changed copy of core/aa.c is built for it)
-  ihu-aa-sim.py --map still|live     the map on the driver's display, in a window of its own: the app's still, or live (our branch live-map).
+  ihu-aa-sim.py --map still|always|live  the map on the driver's display, in a window of its own: the app's still when no route runs,
+                                     or always (from 1.4.0), or live (our branch live-map).
                                      The settings page switches it too, with the next connection
   ihu-aa-sim.py --test DIR           no window: goes through it all with the make-believe phone, with pictures in DIR
 
@@ -33,7 +34,7 @@ ap.add_argument('--resolution', type=int, choices=(480, 720, 1080), default=720)
 ap.add_argument('--fps', type=int, choices=(30, 60), default=30)
 ap.add_argument('--size', type=int, default=100, help='of what is shown, in percent')
 ap.add_argument('--portrait', action='store_true')
-ap.add_argument('--map', choices=('still', 'live'))
+ap.add_argument('--map', choices=('still', 'always', 'live'))
 ap.add_argument('--map-dpi', type=int, default=240, metavar='120-480', help='how large things are on the map')
 ap.add_argument('--protocol', type=int, choices=range(1, 8), default=1, metavar='1-7', help='version 1.x is asked for, as the setting "protocol" of the app')
 ap.add_argument('--mic', action='store_true', help="lets the phone hear this PC's microphone when it asks; without it the phone hears silence")
@@ -127,6 +128,10 @@ CAN = {n for n, _ in Host._fields_ + Config._fields_}
 PAGE = (SRC / 'qml/main.qml').read_text(encoding='utf-8')
 if args.map and 'map' not in CAN: sys.exit(f'--map: {SRC} has no map yet, it came with 1.3.0')
 if args.map == 'live' and 'map_w' not in CAN: sys.exit(f'--map live: {SRC} cannot do it, only our branch live-map')
+# the setting's 2 is "always" in the app since 1.4.0, and "live" in our branch
+ALWAYS = 'map_w' not in CAN and bool(re.search(r'"driver_display_map", &g_set\.map, 0, 2', (SRC / 'src/settings.c').read_text(encoding='utf-8')))
+if args.map == 'always' and not ALWAYS: sys.exit(f'--map always: {SRC} cannot do it, it came with 1.4.0')
+MAP_SETTING = {None: 0, 'still': 1, 'always': 2, 'live': 2}[args.map]
 STILL, STILL_EVERY, STILL_PACE, LIVE = 100, 2.5, .4, (640, 480)      # what the car makes of a picture there; src/dim.c, src/map.c; src/plane.c
 
 IDLE, VERSION, TLS, AUTH, DISCOVERY, CHANNELS, RUNNING, ENDED, FAILED = range(9)
@@ -179,7 +184,7 @@ class Unit:
         self.maps, self.map_frame, self.map_shown, self.map_decoded, self.map_on, self.map_live = queue.Queue(), None, 0, 0, 0, False
         self.lock = threading.RLock()
         self.set = dict(resolution=args.resolution, fps=args.fps, size=args.size, night0=0, mic=1, wireless=1, display=2)
-        if 'map' in CAN: self.set['map'] = {None: 0, 'still': 1, 'live': 2}[args.map]
+        if 'map' in CAN: self.set['map'] = MAP_SETTING
         self.pages = 0
         self.ui = dict(head='Starting', detail='', turn='', distance='', songTitle='', songArtist='', phone='', lines='', stage=0, connected=0, projecting=0, videoBad=0,
                        identity=1, dark=0, guiding=0, sign=0, playing=0)
@@ -315,7 +320,7 @@ class Unit:
                             continue
                         empty = False
                         if live: self.map_frame = np.ascontiguousarray(a); self.map_shown += 1
-                        elif begun - taken_at >= STILL_EVERY and not (self.set['display'] == 2 and self.ui['guiding']):
+                        elif begun - taken_at >= STILL_EVERY and (ALWAYS and self.set['map'] == 2 or not (self.set['display'] == 2 and self.ui['guiding'])):
                             q = QImage(np.ascontiguousarray(a).data, w, h, w * 4, QImage.Format_RGB32).scaled(STILL, STILL, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
                             self.map_frame = np.frombuffer(q.constBits(), np.uint8).reshape(STILL, STILL, 4).copy(); self.map_shown += 1; taken_at = begun
                     config = b''
@@ -424,9 +429,10 @@ class Unit:
         if what == 1: self.again.set()
         elif what == 2: self.video_focus(1)
         elif what in (3, 4, 5, 6, 7, 8, 11, 12):
+            before = self.map_wanted()
             self.set[{3: 'resolution', 4: 'fps', 5: 'size', 6: 'night0', 7: 'mic', 8: 'wireless', 11: 'display', 12: 'map'}[what]] = v
             if what == 6: self.tell_car()
-            if what in (11, 12): self.map_switch()
+            if before != self.map_wanted(): self.map_switch()       # only then: a stream that goes on must not lose its beginning
         elif what == 13: self.pages = int(v != 0)       # the window sees to the rest
         elif what == 10 and v in (85, 87, 88): self.press(v)
     def quit(self):
@@ -724,10 +730,11 @@ def test(app, unit, win):
     inside = lambda b: not ((b[:, [0, -1], 1] < 60) & (b[:, [0, -1], 0] > 200)).any()                # no magenta at its sides
     if args.map:
         if args.map == 'still': check('while a route runs, the turn has the place of the still map', not until(lambda: unit.map_frame is not None, 1) and unit.map_decoded > 0, unit.map_decoded)
-        d.guide(0); check('the map comes', until(lambda: win.map and win.map.isVisible() and win.map_picture.image is not None, 5), (unit.map_on, unit.map_decoded))
-        n, m, t = unit.map_shown, unit.map_decoded, time.monotonic(); wait(6500 if args.map == 'still' else 3000); past = time.monotonic() - t; b = unit.map_frame
+        if args.map != 'always': d.guide(0)              # that one must come during a route too
+        check('the map comes', until(lambda: win.map and win.map.isVisible() and win.map_picture.image is not None, 5), (unit.map_on, unit.map_decoded))
+        n, m, t = unit.map_shown, unit.map_decoded, time.monotonic(); wait(3000 if args.map == 'live' else 6500); past = time.monotonic() - t; b = unit.map_frame
         shown, sent = (unit.map_shown - n) / past, (unit.map_decoded - m) / past
-        if args.map == 'still': check(f'a still every 2.5 to 2.9 s, and the phone is held to {sent:.1f} a second', 2 <= unit.map_shown - n <= 3 and 1.5 < sent < 3 and b.shape[:2] == (STILL, STILL) and inside(b), (unit.map_shown - n, sent, b.shape))
+        if args.map != 'live': check(f'a still every 2.5 to 2.9 s, and the phone is held to {sent:.1f} a second', 2 <= unit.map_shown - n <= 3 and 1.5 < sent < 3 and b.shape[:2] == (STILL, STILL) and inside(b), (unit.map_shown - n, sent, b.shape))
         else: check(f'live: {shown:.0f} a second, {b.shape[1]}x{b.shape[0]}', shown > 20 and (b.shape[1], b.shape[0]) == LIVE and inside(b), (shown, b.shape))
     shot('1-phone')
     n = d.touched; x, y = 300, 500
@@ -751,7 +758,7 @@ def test(app, unit, win):
     tap(384, 862); wait(300); shot('6-settings')
     if args.map:
         unit.command(12, 0); check('switched off: the map goes at once', until(lambda: not win.map.isVisible() and not unit.map_on, 3), unit.map_on)
-        unit.command(12, {'still': 1, 'live': 2}[args.map]); check('and comes back', until(lambda: win.map.isVisible(), 5))
+        unit.command(12, MAP_SETTING); check('and comes back', until(lambda: win.map.isVisible(), 5))
     tap(634, 862); wait(300); shot('7-log')
     if 'property int pages' in PAGE:
         tap(134, 862); wait(300); tap(234, 436); until(lambda: win.picture.isVisible(), 5); key(Qt.Key_T); wait(300); gear = win.root.findChild(QObject, 'gear'); c = gear.mapToScene(QPoint(46, 46)); tap(c.x(), c.y())
