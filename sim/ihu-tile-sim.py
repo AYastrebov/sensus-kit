@@ -19,6 +19,7 @@ the two take turns, a few milliseconds each. Qt, OpenGL and the HMI may be calle
 import importlib.util
 import json
 import os
+import re
 import select
 import socket
 import struct
@@ -90,6 +91,7 @@ class TileSim(S.Sim):
         if wait > 0: self.rest(wait)
         super().pump()
 
+    second_draws = False                                     # a simulator built on this one may give the second thread an OpenGL of its own
     def CreateThread(self, sa, stack, fn, arg, flags, tid, *_):
         if 'thread' in self.o.fail: self.last_error = 8; return 0
         A, size = S.A, 0x40000
@@ -118,7 +120,7 @@ class TileSim(S.Sim):
                     pc = reached[0] if reached else u.reg_read(A.UC_ARM_REG_PC)
                     if in_stub(pc) and pc != end:               # a system call, not made yet
                         name = self.stubs[(pc - S.STUBS) // 4][1]
-                        if name[:1] == '?' or name[:2] in ('gl', 'eg'): self.error = f'{name} called from a second thread'
+                        if name[:1] == '?' or name[:2] in ('gl', 'eg') and not self.second_draws: self.error = f'{name} called from a second thread'
                         else: self.on_stub(u, pc, 4, None)
                         pc = u.reg_read(A.UC_ARM_REG_R12)
                     elif pc != end: pc |= u.reg_read(A.UC_ARM_REG_CPSR) >> 5 & 1
@@ -524,12 +526,18 @@ class TileSim(S.Sim):
             raise S.SimError('metaObject() does not look as expected')
         return self.r32(((a + 4) & ~3) + 4 * (op & 0xFF))
 
+    def qml_signals(self):
+        """what main.qml itself declares: `signal name(int a, int b)`"""
+        f = Path(self.o.exe).parent / 'qml/main.qml'
+        found = re.findall(r'^\s*signal (\w+)\(([^)]*)\)', f.read_text(encoding='utf-8'), re.M) if f.exists() else []
+        return {f"2{n}({','.join(a.split()[0] for a in args.split(',') if a.strip())})" for n, args in found}
+
     def q_connect_QObject(self, ret, sender, signal, recv, slot, how, *_):
         sig, sl = self.cstr(signal).decode(), self.cstr(slot).decode()
         slots, call = self.slots(recv)
         known = ('2afterRendering()', '2frameSwapped()', '2notifyWillSetWidgetState()', '2notifyDidSetWidgetState()', '2touched(int,int,int)', '2wantsFullScreen()', '2kept(int,int,int)', '2lapped(int,int,int)')
         if 'signal' in self.o.fail and sig == '2frameSwapped()': self.w32(ret, 0); return ret
-        ok = sig in known and sl[:1] == '1' and sl[1:] in slots
+        ok = (sig in known or sig in self.qml_signals()) and sl[:1] == '1' and sl[1:] in slots
         if not ok:
             self.problem(f'cannot connect {sig} to {sl}; slots: {list(slots)}')
         else:
