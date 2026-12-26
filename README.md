@@ -39,7 +39,7 @@ What has been tried in a car, and what to do if a unit keeps restarting, is in t
 | `apps/stopwatch-tile` | **Stopwatch**: a small app in plain QML on the same host, without Rust. MIT |
 | `apps/dim-test` | **[DIM Test](apps/dim-test/README.md)**: tries to draw on the 12.3-inch driver display. Not yet tried in a car. QML and C++ on the same host. MIT |
 | `skills/sensus-slint` | the skill for coding agents, with [`KIT.md`](skills/sensus-slint/KIT.md) (each component with a working example), [`SLINT.md`](skills/sensus-slint/SLINT.md) (what Slint does differently here), and the script that starts an app |
-| `sim/` | the simulator: runs the real ARM program, uses it by the names on its screen, prints a screen as text, finds mistakes in it, and plays a unit that fails |
+| `sim/` | the simulator: runs the real ARM program, uses it by the names on its screen, prints a screen as text, finds mistakes in it, and plays a unit that fails. `ihu-aa-sim.py` there runs aaayd's [Android Auto+](https://github.com/aaayd/SensusAndroidAutoPlus) from a clone of it |
 | `tools/` | makes the manifest, and checks a program for the older processor of the IHU 3.0 |
 | `OpenIHU/sdk`, `third_party/bearssl` | the parts of the [OpenIHU SDK](https://github.com/x119/OpenIHU) and [BearSSL](https://www.bearssl.org) that the apps use. Both MIT, unmodified |
 

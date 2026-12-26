@@ -3,20 +3,19 @@
 # requires-python = ">=3.10"
 # dependencies = ["PySide6-Essentials>=6.6", "av>=12", "numpy"]
 # ///
-"""ihu-aa-sim - Android Auto+ (aaayd/SensusAndroidAutoPlus) in a window on a PC.
+"""ihu-aa-sim - Android Auto+ (aaayd/SensusAndroidAutoPlus, from 1.2.0) in a window on a PC.
 
 What is the app's own: core/ (the protocol and TLS, built for the PC) and qml/ (its pages, on the PC's Qt 6).
 What is written anew here, after its src/: the connection, decoder, sound and the car. So a mistake in src/ does not show here,
-and nothing here says how the unit's decoder, USB driver, sound or speed behave.
+and nothing here says how the unit's decoder, USB driver, sound, driver's display or speed behave.
 
   ihu-aa-sim.py                      with a make-believe phone, which shows where it is touched
   ihu-aa-sim.py --phone              with a real phone on a USB cable (adb): in Android Auto's settings tap Version ten times,
                                      then menu: Start head unit server
   ihu-aa-sim.py --phone 192.168.1.7  the same over Wi-Fi
-  ihu-aa-sim.py --portrait           asks for 720x1280, which the app itself cannot (a changed copy of core/aa.c is built for it)
-  ihu-aa-sim.py --second navigation --source apps/android-auto-plus
-                                     asks for a second picture, the map for the driver's display, and shows it in a window of its own
-                                     (branch second-map there; cluster: told as the driver's display, navigation: as an extra one)
+  ihu-aa-sim.py --portrait           asks for 720x1280 (where the app itself cannot, a changed copy of core/aa.c is built for it)
+  ihu-aa-sim.py --map still|live     the map on the driver's display, in a window of its own: the app's still, or live (our branch live-map).
+                                     The settings page switches it too, with the next connection
   ihu-aa-sim.py --test DIR           no window: goes through it all with the make-believe phone, with pictures in DIR
 
 Mouse: a finger. Keys: F full screen, T tile, N night, D driving, R the radio takes the sound or gives it back, V voice button held,
@@ -26,7 +25,7 @@ from concurrent.futures import ThreadPoolExecutor
 from fractions import Fraction
 from pathlib import Path
 
-ROOT = Path(__file__).resolve().parents[2]
+ROOT = Path(__file__).resolve().parents[1]
 ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
 ap.add_argument('--phone', nargs='?', const='adb', metavar='ADDRESS[:PORT]')
 ap.add_argument('--source', type=Path, default=ROOT / 'reference/SensusAndroidAutoPlus', help='a clone of the app')
@@ -34,8 +33,8 @@ ap.add_argument('--resolution', type=int, choices=(480, 720, 1080), default=720)
 ap.add_argument('--fps', type=int, choices=(30, 60), default=30)
 ap.add_argument('--size', type=int, default=100, help='of what is shown, in percent')
 ap.add_argument('--portrait', action='store_true')
-ap.add_argument('--second', choices=('cluster', 'navigation'))
-ap.add_argument('--second-area', default='800x480', metavar='WxH', help='the part of the second picture (800x480) that is used')
+ap.add_argument('--map', choices=('still', 'live'))
+ap.add_argument('--map-dpi', type=int, default=240, metavar='120-480', help='how large things are on the map')
 ap.add_argument('--protocol', type=int, choices=range(1, 8), default=1, metavar='1-7', help='version 1.x is asked for, as the setting "protocol" of the app')
 ap.add_argument('--mic', action='store_true', help="lets the phone hear this PC's microphone when it asks; without it the phone hears silence")
 ap.add_argument('--mute', action='store_true')
@@ -47,8 +46,6 @@ if args.test:
     os.environ['QT_QPA_PLATFORM'] = 'offscreen'
     os.environ['QT_QUICK_BACKEND'] = 'software'
 SRC = args.source.resolve()
-SECOND_W, SECOND_H = map(int, args.second_area.split('x'))
-if not (0 < SECOND_W <= 800 and 0 < SECOND_H <= 480) or SECOND_W % 4 or SECOND_H % 4: ap.error('--second-area: at most 800x480, in steps of 4')
 if not (SRC / 'core/aa.c').is_file():
     sys.exit(f'{SRC} is not there: git clone -b beta https://github.com/aaayd/SensusAndroidAutoPlus {SRC}')
 os.environ.setdefault('QT_LOGGING_RULES', 'qt.qml.context=false')      # how Qt 5.1 names a mouse event, which Qt 6 dislikes
@@ -82,8 +79,9 @@ def build_core():
 def compile_core(br, files, out):
     if args.portrait:
         text, old = (SRC / 'core/aa.c').read_text(), 'c->width == 1920 ? 3 :'
-        if text.count(old) != 1: sys.exit('core/aa.c has changed: --portrait does not know where to put its number')
-        (out / 'aa.c').write_text(text.replace(old, 'c->width == 720 ? 6 : ' + old))
+        if 'c->width == 720' in text: old = ''
+        elif text.count(old) != 1: sys.exit('core/aa.c has changed: --portrait does not know where to put its number')
+        (out / 'aa.c').write_text(text.replace(old, 'c->width == 720 ? 6 : ' + old) if old else text)
         files[files.index(SRC / 'core/aa.c')] = out / 'aa.c'
     log(f'building the core, {len(files)} files')
 
@@ -99,36 +97,40 @@ def compile_core(br, files, out):
     return out / 'core.so'
 
 
-class Host(C.Structure):                                 # aa_host
-    LOG, EVENT = C.CFUNCTYPE(None, C.c_void_p, C.c_int, C.c_char_p), C.CFUNCTYPE(None, C.c_void_p, C.c_int, C.c_int, C.c_int, C.c_char_p)
-    VIDEO = C.CFUNCTYPE(None, C.c_void_p, C.c_void_p, C.c_uint32, C.c_uint32, C.c_int)
-    AUDIO, COVER = C.CFUNCTYPE(None, C.c_void_p, C.c_int, C.c_void_p, C.c_uint32), C.CFUNCTYPE(None, C.c_void_p, C.c_void_p, C.c_uint32)
-    WAKE, MS = C.CFUNCTYPE(None, C.c_void_p), C.CFUNCTYPE(C.c_uint32, C.c_void_p)
-    _fields_ = [('ctx', C.c_void_p), ('log', LOG), ('event', EVENT), ('video', VIDEO), ('audio', AUDIO), ('wake', WAKE), ('ms', MS), ('cover', COVER)]
-class Config(C.Structure):                               # aa_config
-    _fields_ = [(n, C.c_int) for n in 'width height fps margin_w margin_h dpi touch_w touch_h unacked rhd mic hide_clock'.split()] + \
-               [('bluetooth', C.c_char * 20), ('protocol', C.c_int), ('name', C.c_char * 40), ('version', C.c_char * 24), ('seed', C.c_ubyte * 32)]
-HAS_SECOND = 'aa_second_focus' in (SRC / 'core/aa.h').read_text()        # a second picture: only in our branch second-map
-if HAS_SECOND:
-    _Host, _Config = Host, Config
-    class Host(C.Structure): LOG, EVENT, VIDEO, AUDIO, COVER, WAKE, MS = _Host.LOG, _Host.EVENT, _Host.VIDEO, _Host.AUDIO, _Host.COVER, _Host.WAKE, _Host.MS; _fields_ = _Host._fields_ + [('second', _Host.VIDEO)]
-    class Config(C.Structure): _fields_ = _Config._fields_ + [(n, C.c_int) for n in ('second', 'second_margin_w', 'second_margin_h', 'second_dpi')]
-elif args.second: sys.exit(f'--second: {SRC} cannot do it; --source apps/android-auto-plus, branch second-map')
+# aa_host, aa_config and the events are read from the app's own header, as they grow from version to version
+HEADER = re.sub(r'/\*.*?\*/', '', (SRC / 'core/aa.h').read_text(), flags=re.S)
+NUMBER, TEXT, BYTES = C.c_int, C.c_char_p, C.c_void_p
+CALLS = {n: C.CFUNCTYPE(C.c_uint32 if n == 'ms' else None, C.c_void_p, *a) for n, a in dict(
+    log=(NUMBER, TEXT), event=(NUMBER, NUMBER, NUMBER, TEXT), video=(BYTES, C.c_uint32, C.c_uint32, NUMBER), audio=(NUMBER, BYTES, C.c_uint32), wake=(), ms=(), cover=(BYTES, C.c_uint32),
+    map=(BYTES, C.c_uint32, NUMBER)).items()}
+def between(a, b):
+    if a not in HEADER or b not in HEADER: sys.exit(f'{SRC}/core/aa.h: no {a!r} to {b!r}: this simulator does not know this version')
+    i = HEADER.index(a); return HEADER[i:HEADER.index(b, i)]
+def call_fields():
+    found = re.findall(r'(\w+) \(\*(\w+)\)\(([^)]*)\)', between('void *ctx;', '} aa_host;'))
+    # a call that is new, or takes something else than it did, must not be guessed at
+    odd = [n for _, n, a in found if n not in CALLS or len(a.split(',')) != len(CALLS[n]._argtypes_)]
+    if odd: sys.exit(f'{SRC}/core/aa.h: this simulator does not know the call {", ".join(odd)}')
+    return [('ctx', C.c_void_p)] + [(n, CALLS[n]) for _, n, _ in found]
+def config_fields():
+    kinds, out = {'int': C.c_int, 'char': C.c_char, 'u8': C.c_ubyte}, []
+    for d in between('int width, height;', '} aa_config;').split(';'):
+        if not (d := d.strip()): continue
+        kind, names = d.split(None, 1)
+        if kind not in kinds: sys.exit(f'{SRC}/core/aa.h: this simulator does not know the kind {kind!r} in aa_config')
+        for n, size in re.findall(r'(\w+)(?:\[(\d+)\])?', names): out.append((n, kinds[kind] * int(size) if size else kinds[kind]))
+    return out
+class Host(C.Structure): _fields_ = call_fields()
+class Config(C.Structure): _fields_ = config_fields()
 class Point(C.Structure): _fields_ = [('id', C.c_int), ('x', C.c_int), ('y', C.c_int)]
-
-def same_layout():
-    """the three structures above are copies: the app's header must still say the same"""
-    text = re.sub(r'/\*.*?\*/', '', (SRC / 'core/aa.h').read_text(), flags=re.S)
-    host = re.findall(r'\(\*(\w+)\)', text[text.index('void *ctx;'):text.index('} aa_host;')])
-    conf = text[text.index('int width, height;'):text.index('} aa_config;')]
-    conf = [n for d in conf.split(';') if d.strip() for n in re.findall(r'(\w+)(?:\[\d+\])?\s*(?:,|$)', d.strip())]
-    ours = [n for n, _ in Config._fields_]
-    ours[ours.index('rhd')] = 'right_hand_drive'
-    return host == [n for n, _ in Host._fields_[1:]] and conf == ours
-if not same_layout(): sys.exit(f'{SRC}/core/aa.h is not the version this simulator was written for (23331ec): its structures have changed')
+CAN = {n for n, _ in Host._fields_ + Config._fields_}
+PAGE = (SRC / 'qml/main.qml').read_text(encoding='utf-8')
+if args.map and 'map' not in CAN: sys.exit(f'--map: {SRC} has no map yet, it came with 1.3.0')
+if args.map == 'live' and 'map_w' not in CAN: sys.exit(f'--map live: {SRC} cannot do it, only our branch live-map')
+STILL, STILL_EVERY, STILL_PACE, LIVE = 100, 2.5, .4, (640, 480)      # what the car makes of a picture there; src/dim.c, src/map.c; src/plane.c
 
 IDLE, VERSION, TLS, AUTH, DISCOVERY, CHANNELS, RUNNING, ENDED, FAILED = range(9)
-EV = 'stage phone video video_focus audio audio_focus mic turn distance song playing'.split() + (['second'] if HAS_SECOND else ['lanes'])
+EV = [n.lower() for n in re.findall(r'\bAA_EV_(\w+)', between('enum aa_event {', '};'))]
 GAIN, GAIN_MOMENT, LOSS, GUIDANCE = 1, 2, 3, 7
 HEADS = ['', 'Greeting the phone', 'Securing the connection', "Waiting for the phone's consent", 'Telling the phone about this screen', 'Opening the channels', 'Android Auto']
 FULL_W, FULL_H = 748, 856
@@ -171,12 +173,14 @@ class Unit:
         libc.calloc.restype, libc.calloc.argtypes, libc.free.argtypes = C.c_void_p, [C.c_size_t, C.c_size_t], [C.c_void_p]
         self.alloc = C.CFUNCTYPE(C.c_void_p, C.c_size_t)(lambda n: libc.calloc(1, max(n, 1)))
         self.free = C.CFUNCTYPE(None, C.c_void_p)(lambda p: libc.free(p))
-        self.host = Host(None, Host.LOG(self.on_log), Host.EVENT(self.on_event), Host.VIDEO(self.on_video), Host.AUDIO(lambda _, s, p, n: self.on_audio(s, C.string_at(p, n))),
-                         Host.WAKE(lambda _: None), Host.MS(lambda _: ms() & 0xFFFFFFFF), Host.COVER(lambda *_: None),
-                         *([Host.VIDEO(self.on_second)] if HAS_SECOND else []))
-        self.seconds, self.second_frame, self.second_decoded, self.second_on = queue.Queue(), None, 0, 0
+        calls = dict(log=self.on_log, event=self.on_event, video=self.on_video, audio=lambda _, s, p, n: self.on_audio(s, C.string_at(p, n)), wake=lambda _: None,
+                     ms=lambda _: ms() & 0xFFFFFFFF, cover=lambda *_: None, map=self.on_map)
+        self.host = Host(None, *(kind(calls[n]) for n, kind in Host._fields_[1:]))
+        self.maps, self.map_frame, self.map_shown, self.map_decoded, self.map_on, self.map_live = queue.Queue(), None, 0, 0, 0, False
         self.lock = threading.RLock()
         self.set = dict(resolution=args.resolution, fps=args.fps, size=args.size, night0=0, mic=1, wireless=1, display=2)
+        if 'map' in CAN: self.set['map'] = {None: 0, 'still': 1, 'live': 2}[args.map]
+        self.pages = 0
         self.ui = dict(head='Starting', detail='', turn='', distance='', songTitle='', songArtist='', phone='', lines='', stage=0, connected=0, projecting=0, videoBad=0,
                        identity=1, dark=0, guiding=0, sign=0, playing=0)
         self.tail, self.later, self.pictures, self.frame = [], [], queue.Queue(), None
@@ -190,7 +194,7 @@ class Unit:
         cert, key = (SRC / 'assets/default-cert.pem').read_bytes(), (SRC / 'assets/default-key.pem').read_bytes()
         if self.L.aa_identity(self.s, cert, len(cert), key, len(key)): sys.exit("the app's certificate cannot be used")
         threading.Thread(target=self.decoder, daemon=True).start()
-        if args.second: self.second_focus(1); threading.Thread(target=self.second_decoder, daemon=True).start()
+        if 'map' in CAN: threading.Thread(target=self.map_decoder, daemon=True).start()
         self.thread = threading.Thread(target=self.guarded, daemon=True); self.thread.start()
 
     def __getattr__(self, name):                         # unit.touch(...) is aa_touch(core, ...)
@@ -208,7 +212,7 @@ class Unit:
         log(t, level < 2)
         if level < 2: self.tail = (self.tail + [t])[-14:]; self.ui['lines'] = '\n'.join(self.tail)
     def on_video(self, _, p, n, ts, config): self.pictures.put((self.generation, C.string_at(p, n), config))
-    def on_second(self, _, p, n, ts, config): self.seconds.put((self.generation, C.string_at(p, n), config))
+    def on_map(self, _, p, n, config): self.maps.put((self.generation, C.string_at(p, n), config))
     def on_audio(self, stream, b):
         if not self.radio: self.sound.data(stream, b)
     def on_event(self, _, e, a, b, t):
@@ -232,7 +236,8 @@ class Unit:
         elif e == 'distance': u['distance'] = t
         elif e == 'song' and a < 2: u['songArtist' if a else 'songTitle'] = t
         elif e == 'playing': u['playing'] = a
-        elif e == 'second': self.second_on = a; log(f'the second picture {"starts" if a else "stops"}')
+        elif e == 'map': self.map_on = a; log(f'the map {"starts" if a else "stops"}')
+        elif e == 'lanes': log(f'lanes: {t or "none"}')
 
     def say(self, head, detail='', connected=0): self.ui.update(head=head, detail=detail, connected=connected)
 
@@ -286,25 +291,43 @@ class Unit:
                     if self.on_screen: self.video_focus(0); self.video_focus(1)
             self.video_done(1)
 
-    def second_decoder(self):
-        codec, mine, config = None, -1, b''
-        x, y = (800 - SECOND_W) // 2, (480 - SECOND_H) // 2
+    def map_decoder(self):
+        """map.c: the phone sends the next picture after an answer, and that holds it back. Still: the square in the middle, small. Live: 640x480"""
+        codec, mine, config, taken_at, empty = None, -1, b'', 0, None
         while True:
-            generation, b, is_config = self.seconds.get()
+            generation, b, is_config = self.maps.get()
             if generation != self.generation: continue
             if mine != generation or codec is None:
+                if mine != generation: taken_at, empty = 0, None
                 mine, codec = generation, av.CodecContext.create('h264', 'r'); codec.thread_count = 1; codec.flags |= 0x80000
+            begun, live = time.monotonic(), self.map_live and self.set['map'] == 2
             if is_config: config = b
             else:
                 try:
                     for f in codec.decode(av.Packet(config + b)):
-                        if not self.second_decoded: log(f'the second picture is {f.width}x{f.height}')
-                        self.second_frame = np.ascontiguousarray(f.to_ndarray(format='bgra')[y:y + SECOND_H, x:x + SECOND_W]); self.second_decoded += 1
+                        if not self.map_decoded: log(f'the map is {f.width}x{f.height}, shown {"live" if live else "as a still"}')
+                        self.map_decoded += 1
+                        w, h = LIVE if live else (480, 480)
+                        x, y = (f.width - w) // 2, (f.height - h) // 2
+                        a = f.to_ndarray(format='bgra')[y:y + h, x:x + w]
+                        if (a[8::16, 8::16, :3].max(axis=2) > 24).mean() < .02:             # nothing drawn: it is left to the car
+                            if empty is not True: empty = True; self.map_frame = None; log('the phone draws no map')
+                            continue
+                        empty = False
+                        if live: self.map_frame = np.ascontiguousarray(a); self.map_shown += 1
+                        elif begun - taken_at >= STILL_EVERY and not (self.set['display'] == 2 and self.ui['guiding']):
+                            q = QImage(np.ascontiguousarray(a).data, w, h, w * 4, QImage.Format_RGB32).scaled(STILL, STILL, Qt.IgnoreAspectRatio, Qt.SmoothTransformation)
+                            self.map_frame = np.frombuffer(q.constBits(), np.uint8).reshape(STILL, STILL, 4).copy(); self.map_shown += 1; taken_at = begun
                     config = b''
                 except av.error.FFmpegError as e:
-                    log(f'second decoder: {e}; a whole picture is asked for')
-                    codec = None; self.second_focus(0); self.second_focus(1)
-            self.second_done(1)
+                    log(f'map decoder: {e}; a whole picture is asked for')
+                    codec = None; self.map_again()
+                time.sleep(max(0, time.monotonic() - begun if live else STILL_PACE - (time.monotonic() - begun)))
+            if generation == self.generation: self.map_done(1)
+    def map_wanted(self): return bool(self.set.get('map') and self.set['display'])
+    def map_switch(self):
+        if 'map' in CAN: self.locked(self.L.aa_map, int(self.map_wanted()))
+        if not self.map_wanted(): self.map_frame = None
 
     # -- one connection after the other --
     def guarded(self):
@@ -348,9 +371,11 @@ class Unit:
         else: used_w = min(w, h * FULL_W // FULL_H + 2 & ~3)
         c = Config(width=w, height=h, fps=S['fps'], margin_w=w - used_w, margin_h=h - used_h, dpi=160 * used_w * S['size'] // (FULL_W * 100), touch_w=used_w, touch_h=used_h,
                    unacked=4 if not args.phone or args.phone == 'adb' else 8, mic=S['mic'], protocol=args.protocol, name=b'Android Auto+', version=VERSION_NAME.encode(), seed=(C.c_ubyte * 32)(*os.urandom(32)))
-        if args.second: c.second, c.second_margin_w, c.second_margin_h, c.second_dpi = {'cluster': 1, 'navigation': 2}[args.second], 800 - SECOND_W, 480 - SECOND_H, 140
+        if 'map' in CAN and self.map_wanted(): c.map_dpi = args.map_dpi
+        self.map_live = 'map_w' in CAN and self.set['map'] == 2
+        if 'map_w' in CAN: c.map_w = LIVE[0] if self.map_live else 480
         with self.lock:
-            self.generation += 1; self.decoded = self.second_decoded = self.second_on = 0; self.frame = self.second_frame = None; self.later.clear(); self.fingers.clear(); self.music = False
+            self.generation += 1; self.decoded = self.map_decoded = self.map_shown = self.map_on = 0; self.frame = self.map_frame = None; self.later.clear(); self.fingers.clear(); self.music = False
             self.crop, self.asked, self.used = ((w - used_w) // 2, (h - used_h) // 2, used_w, used_h), (w, h), (used_w, used_h)
             self.ui.update(phone='', turn='', distance='', songTitle='', songArtist='', sign=0)
             self.start(C.byref(c)); self.L.aa_driving(self.s, 27 if self.driving else 0); self.L.aa_night(self.s, self.is_night()); self.L.aa_video_focus(self.s, self.on_screen)
@@ -374,6 +399,7 @@ class Unit:
             if leaving and ms() - leaving > 500: self.drop(b'started again')
         while self.later:
             with self.lock: self.later.pop(0)()
+        self.map_frame = None
         return got
 
     # -- the driver --
@@ -397,9 +423,11 @@ class Unit:
     def command(self, what, v):                          # onCommand of shell.cpp
         if what == 1: self.again.set()
         elif what == 2: self.video_focus(1)
-        elif what in (3, 4, 5, 6, 7, 8, 11):
-            self.set[{3: 'resolution', 4: 'fps', 5: 'size', 6: 'night0', 7: 'mic', 8: 'wireless', 11: 'display'}[what]] = v
+        elif what in (3, 4, 5, 6, 7, 8, 11, 12):
+            self.set[{3: 'resolution', 4: 'fps', 5: 'size', 6: 'night0', 7: 'mic', 8: 'wireless', 11: 'display', 12: 'map'}[what]] = v
             if what == 6: self.tell_car()
+            if what in (11, 12): self.map_switch()
+        elif what == 13: self.pages = int(v != 0)       # the window sees to the rest
         elif what == 10 and v in (85, 87, 88): self.press(v)
     def quit(self):
         self.over = True; self.again.set(); self.thread.join(2)
@@ -433,7 +461,7 @@ class Demo:
 
     def run(self):
         p, pb = self.p, self.pb
-        opened = started = second = False; second_at = second_sent = 0
+        opened = started = second = False; second_at = second_sent = 0; ahead = 1
         sent = at = sound_at = 0
         self.link.setblocking(False)
         while True:
@@ -450,8 +478,9 @@ class Demo:
                         started = on
                         if on: p.message(1, 0x8001, pb((1, 1), (2, 0))); self.encoder(); sent = p.acks.get(1, 0)
                         else: p.message(1, 0x8002)
+                elif (ch, mid) == (11, 0x8003): ahead = self.one(m, 2, 1)
                 elif (ch, mid) == (11, 0x8008):
-                    on = self.one(m, 1) in (1, 4)
+                    on = self.one(m, 1) == 1
                     if on != second:
                         second = on
                         if on: p.message(11, 0x8001, pb((1, 2), (2, 0))); self.map = self.new_encoder(800, 480, 30); second_sent = p.acks.get(11, 0)
@@ -467,7 +496,8 @@ class Demo:
                 opened = True
                 self.asks()
                 p.open_all()
-                p.message(9, 0x8003, pb((1, 1))); p.message(9, 0x8004, pb((1, 'Harbour Street'), (2, 2), (3, 4))); p.message(9, 0x8005, pb((1, 350), (2, 20)))
+                if 11 in p.services: p.message(11, 0x8000, pb((1, 3)))      # the map
+                self.guide(1); p.message(9, 0x8004, pb((1, 'Harbour Street'), (2, 2), (3, 4))); p.message(9, 0x8005, pb((1, 350), (2, 20)))
                 self.song()
             for t in p.touches: self.finger(t)
             p.touches.clear()
@@ -479,7 +509,7 @@ class Demo:
             if started and now >= at and sent - p.acks.get(1, 0) < 4:
                 at = max(at + 1 / self.fps, now - .1)
                 for b in self.picture(): p.data(1, int(now * 1e6), b); sent += 1
-            if second and now >= second_at and second_sent - p.acks.get(11, 0) < 4:
+            if second and now >= second_at and second_sent - p.acks.get(11, 0) < ahead:
                 second_at = max(second_at + 1 / 30, now - .1)
                 for b in self.map_picture(): p.data(11, int(now * 1e6), b); second_sent += 1
             if self.playing and now >= sound_at:
@@ -490,6 +520,7 @@ class Demo:
                 p.data(4, int(now * 1e6), np.repeat(a, 2).tobytes())
 
     night, driving = 0, 27
+    def guide(self, on): self.p.message(9, 0x8003, self.pb((1, 1 if on else 2)))
     def asks(self):
         """what the unit has said about its screen"""
         v = self.unpb(self.one(self.p.services[1][1], 4)); g = lambda n: self.one(v, n, 0)
@@ -506,14 +537,14 @@ class Demo:
         return e
     maps = 0
     def map_picture(self):
-        """the second display: roads that move, magenta in the margins"""
+        """the map for the driver's display: roads that move, magenta in the margins"""
         v = self.unpb(self.one(self.p.services[11][1], 4)); w, h = 800 - self.one(v, 3, 0), 480 - self.one(v, 4, 0)
         image = QImage(800, 480, QImage.Format_RGB32); q = QPainter(image)
         q.fillRect(0, 0, 800, 480, QColor('#ff00ff')); q.translate((800 - w) / 2, (480 - h) / 2); q.setClipRect(0, 0, w, h)
         q.fillRect(0, 0, w, h, QColor('#101820')); s = h / 4; shift = self.maps * 2 % s
         for i in range(-1, 9): q.fillRect(QRectF(0, i * s + shift, w, s / 8), QColor('#38444c')); q.fillRect(QRectF(i * s, 0, s / 8, h), QColor('#38444c'))
         q.fillRect(QRectF(w / 2 - s / 12, 0, s / 6, h * .7), QColor('#ff7800'))
-        f = QFont('sans-serif'); f.setPixelSize(max(12, h // 16)); q.setFont(f); q.setPen(QColor('white')); q.drawText(QRectF(12, 8, w - 24, h / 4), 0, f'Second display {w}x{h}\npicture {self.maps}'); q.end()
+        f = QFont('sans-serif'); f.setPixelSize(max(12, h // 16)); q.setFont(f); q.setPen(QColor('white')); q.drawText(QRectF(12, 8, w - 24, h / 4), 0, f'Map {w}x{h}\npicture {self.maps}'); q.end()
         a = np.frombuffer(image.constBits(), np.uint8).reshape(480, 800, 4)
         f = av.VideoFrame.from_ndarray(a, format='bgra'); f.pts = self.maps; self.maps += 1
         return [bytes(x) for x in self.map.encode(f)]
@@ -598,12 +629,22 @@ class Window(QObject):
         self.set(mouseOnly=1, version=VERSION_NAME + ' (simulator)')
         self.place(4)
         v.installEventFilter(self); v.show()
-        self.second, self.second_taken = None, 0
-        if args.second:
-            self.second = w = QQuickWindow(); w.setTitle("Driver's display"); w.setColor(QColor('black')); w.resize(SECOND_W, SECOND_H)
-            self.second_picture = Picture(); self.second_picture.setParentItem(w.contentItem()); self.second_picture.setSize(w.size().toSizeF()); w.show()
-            w.installEventFilter(self)
+        self.map, self.map_taken = None, -1
         self.timer = QTimer(self); self.timer.setTimerType(Qt.PreciseTimer); self.timer.timeout.connect(self.beat); self.timer.start(10)
+    def map_window(self):
+        """the driver's display: comes with the first picture"""
+        u = self.unit; a = u.map_frame
+        if a is None:
+            if self.map and self.map.isVisible(): self.map.hide()
+            return
+        w, h = LIVE if a.shape[0] == LIVE[1] else (3 * STILL, 3 * STILL)      # the small one three times as large as it is
+        if not self.map:
+            self.map = QQuickWindow(); self.map.setTitle("Driver's display"); self.map.setColor(QColor('black')); self.map.installEventFilter(self)
+            self.map_picture = Picture(); self.map_picture.setParentItem(self.map.contentItem())
+        if not self.map.isVisible(): self.map.resize(w, h); self.map_picture.setSize(QRectF(0, 0, w, h).size()); self.map.show(); self.map_taken = -1
+        if self.map_taken == u.map_shown: return
+        self.map_taken = u.map_shown
+        self.map_picture.image = QImage(a.data, a.shape[1], a.shape[0], a.shape[1] * 4, QImage.Format_RGB32).copy(); self.map_picture.update()
     def set(self, **k):
         for n, v in k.items():
             if self.told.get(n) != v:
@@ -614,22 +655,22 @@ class Window(QObject):
         self.layout = state
         self.set(safeX=x, safeY=y, safeWidth=w, safeHeight=h, freeY=free, layoutState=state)
         self.picture.setPosition(QPoint(x, y)); self.picture.setSize(QRectF(0, 0, w, h).size())
-        self.unit.screen(int(state == 4))
+        if state != 4: self.unit.pages = 0                 # next time it opens with the phone's picture again
+        self.unit.screen(int(state == 4 and not self.unit.pages))
     def beat(self):
         u = self.unit
         u.ui['dark'] = u.is_night()
-        self.set(**u.ui, **u.set)
-        show = self.layout == 4 and u.ui['projecting'] == 1 and u.frame is not None
+        self.set(**u.ui, **u.set, **({'pages': u.pages} if 'property int pages' in PAGE else {}))
+        u.screen(int(self.layout == 4 and not u.pages))
+        show = self.layout == 4 and not u.pages and u.ui['projecting'] == 1 and u.frame is not None
         if show and u.taken != u.decoded:
             u.taken, a = u.decoded, u.frame
             self.picture.image = QImage(a.data, a.shape[1], a.shape[0], a.shape[1] * 4, QImage.Format_RGB32).copy(); self.picture.update()
         if show != self.picture.isVisible(): self.picture.setVisible(show)
-        if self.second and self.second_taken != u.second_decoded and (a := u.second_frame) is not None:
-            self.second_taken = u.second_decoded
-            self.second_picture.image = QImage(a.data, a.shape[1], a.shape[0], a.shape[1] * 4, QImage.Format_RGB32).copy(); self.second_picture.update()
+        self.map_window()
     def shot(self, path):
         self.view.grabWindow().save(str(path)); log(f'picture: {path}')
-        if self.second: self.second.grabWindow().save(str(Path(path).with_suffix('')) + '-second.png')
+        if self.map and self.map.isVisible(): self.map.grabWindow().save(str(Path(path).with_suffix('')) + '-map.png')
     def eventFilter(self, _, e):
         if e.type() == QEvent.Close: QGuiApplication.quit()
         if e.type() != QEvent.KeyPress or e.isAutoRepeat(): return False
@@ -680,10 +721,14 @@ def test(app, unit, win):
     check(f'pictures keep coming: {rate:.0f} a second of {unit.set["fps"]}', rate > unit.set['fps'] * .8)
     a = unit.frame; w, h = unit.used
     check(f'only the part inside the margins is shown: {a.shape[1]}x{a.shape[0]} of {d.w}x{d.h}', a.shape[:2] == (h, w) and not ((a[:, [0, -1], 1] < 60) & (a[:, [0, -1], 0] > 200)).any())
-    if args.second:
-        n, t = unit.second_decoded, time.monotonic(); wait(3000); rate = (unit.second_decoded - n) / (time.monotonic() - t); b = unit.second_frame
-        check(f'the second picture runs beside it: {rate:.0f} a second', rate > 24, rate)
-        check(f'and is cut to its own area: {b.shape[1]}x{b.shape[0]}', b.shape[:2] == (SECOND_H, SECOND_W) and not ((b[:, [0, -1], 1] < 60) & (b[:, [0, -1], 0] > 200)).any() and win.second_picture.image is not None)
+    inside = lambda b: not ((b[:, [0, -1], 1] < 60) & (b[:, [0, -1], 0] > 200)).any()                # no magenta at its sides
+    if args.map:
+        if args.map == 'still': check('while a route runs, the turn has the place of the still map', not until(lambda: unit.map_frame is not None, 1) and unit.map_decoded > 0, unit.map_decoded)
+        d.guide(0); check('the map comes', until(lambda: win.map and win.map.isVisible() and win.map_picture.image is not None, 5), (unit.map_on, unit.map_decoded))
+        n, m, t = unit.map_shown, unit.map_decoded, time.monotonic(); wait(6500 if args.map == 'still' else 3000); past = time.monotonic() - t; b = unit.map_frame
+        shown, sent = (unit.map_shown - n) / past, (unit.map_decoded - m) / past
+        if args.map == 'still': check(f'a still every 2.5 to 2.9 s, and the phone is held to {sent:.1f} a second', 2 <= unit.map_shown - n <= 3 and 1.5 < sent < 3 and b.shape[:2] == (STILL, STILL) and inside(b), (unit.map_shown - n, sent, b.shape))
+        else: check(f'live: {shown:.0f} a second, {b.shape[1]}x{b.shape[0]}', shown > 20 and (b.shape[1], b.shape[0]) == LIVE and inside(b), (shown, b.shape))
     shot('1-phone')
     n = d.touched; x, y = 300, 500
     QTest.mousePress(win.view, Qt.LeftButton, Qt.NoModifier, QPoint(x, y)); ok = until(lambda: d.spots, 3)
@@ -698,13 +743,20 @@ def test(app, unit, win):
     key(Qt.Key_V); check('the voice button', until(lambda: 'voice' in d.keys, 3), d.keys)
     wait(500); shot('3-night')
     key(Qt.Key_T); check('on the tile the picture goes', until(lambda: not win.picture.isVisible() and unit.ui['projecting'] == 0, 3)); wait(200); shot('4-tile')
-    if args.second: n = unit.second_decoded; wait(1000); check('the second one goes on meanwhile', unit.second_decoded > n + 20, unit.second_decoded - n)
+    if args.map: n = unit.map_decoded; wait(1500); check('the map goes on meanwhile', unit.map_decoded > n + 1 and win.map.isVisible(), unit.map_decoded - n)
     n = unit.decoded; key(Qt.Key_F); check('and comes back', until(lambda: win.picture.isVisible() and unit.decoded > n + 5, 5))
     tap(*on_phone('exit')); check('the way out leads to the app', until(lambda: not win.picture.isVisible(), 3)); wait(200); shot('5-app')
     tap(234, 436); check('and its button back', until(lambda: win.picture.isVisible(), 5), unit.ui['projecting'])
     tap(*on_phone('exit')); until(lambda: not win.picture.isVisible(), 3)
     tap(384, 862); wait(300); shot('6-settings')
+    if args.map:
+        unit.command(12, 0); check('switched off: the map goes at once', until(lambda: not win.map.isVisible() and not unit.map_on, 3), unit.map_on)
+        unit.command(12, {'still': 1, 'live': 2}[args.map]); check('and comes back', until(lambda: win.map.isVisible(), 5))
     tap(634, 862); wait(300); shot('7-log')
+    if 'property int pages' in PAGE:
+        tap(134, 862); wait(300); tap(234, 436); until(lambda: win.picture.isVisible(), 5); key(Qt.Key_T); wait(300); gear = win.root.findChild(QObject, 'gear'); c = gear.mapToScene(QPoint(46, 46)); tap(c.x(), c.y())
+        check('the gear of the small view opens the settings, not the phone', until(lambda: win.layout == 4 and unit.pages == 1, 3) and not win.picture.isVisible(), (win.layout, unit.pages)); wait(300); shot('8-gear')
+        unit.command(13, 0); check('and from there back to the phone', until(lambda: win.picture.isVisible(), 5))
     old = Demo.now; unit.set['resolution'] = 480 if not args.portrait else 720; unit.command(1, 0)
     check('a new start, with another resolution', until(lambda: Demo.now is not old and unit.stage == RUNNING and unit.decoded > 5, 15) and Demo.now.h == (480 if not args.portrait else 1280), (unit.stage, unit.decoded))
     check('nothing to complain about in the page', not win.problems, win.problems)
