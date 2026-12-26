@@ -25,7 +25,7 @@ On an IHU 3.0, one owner reports that a newer version works; **never install 1.1
 
 1. Install Homebrew on the unit, as [its README](https://github.com/aaayd/SPAppstore#install) says. Read its warnings first.
 2. In Homebrew: **Repositories**, **Add repository**, type `AYastrebov/sensus-apps`, **Add**.
-3. **Apps**, choose **Slint Showcase** or **Stopwatch**, **Install**. **Files** and **DIM Test** are on the repository's `beta` branch only: the **Branch** button under it.
+3. **Apps**, choose **Slint Showcase** or **Stopwatch**, **Install**. **Files**, **NES Player** and **DIM Test** are on the repository's `beta` branch only: the **Branch** button under it.
 
 What has been tried in a car, and what to do if a unit keeps restarting, is in the [README of sensus-apps](https://github.com/AYastrebov/sensus-apps#readme).
 
@@ -39,6 +39,7 @@ What has been tried in a car, and what to do if a unit keeps restarting, is in t
 | `apps/stopwatch-tile` | **Stopwatch**: a small app in plain QML on the same host, without Rust. MIT |
 | `apps/dim-test` | **[DIM Test](apps/dim-test/README.md)**: tries to draw on the 12.3-inch driver display. Not yet tried in a car. QML and C++ on the same host. MIT |
 | `apps/files` | **[Files](apps/files/README.md)**: a file manager for USB sticks and the unit's folders. Not yet tried in a car. QML with a Rust side on the same host. MIT |
+| `apps/nes`, `third_party/quicknes` | **[NES Player](apps/nes/README.md)**: plays `.nes` files from a USB stick, with the emulator QuickNES. Not yet tried in a car. QML and C on the same host. GPL 2.0 |
 | `skills/sensus-slint` | the skill for coding agents, with [`KIT.md`](skills/sensus-slint/KIT.md) (each component with a working example), [`SLINT.md`](skills/sensus-slint/SLINT.md) (what Slint does differently here), and the script that starts an app |
 | `sim/` | **[the simulators](sim/README.md)**, with how they work. They run the real ARM program, use it by the names on its screen, print a screen as text, find mistakes in it, and play a unit that fails. `ihu-aa-sim.py` there runs aaayd's [Android Auto+](https://github.com/aaayd/SensusAndroidAutoPlus) from a clone of it |
 | `tools/` | makes the manifest, and checks a program for the older processor of the IHU 3.0 |
@@ -78,6 +79,12 @@ What has been tried in a car, and what to do if a unit keeps restarting, is in t
 | ![A picture](images/files-picture.png) | ![Copying](images/files-copy.png) | ![Open tile](images/files-tile.png) |
 | **A picture** from the stick | **Copying** to the unit | The open tile |
 
+**[NES Player](apps/nes/README.md)**, 0.1.0-beta, in QML and C. It has no games in it; the one shown is [Thwaite](https://github.com/pinobatch/thwaite-nes) by Damian Yerrick (GPL 3.0 or later).
+
+| ![The games](images/nes-list.png) | ![A game](images/nes-game.png) | ![Pause](images/nes-pause.png) |
+|---|---|---|
+| The games on a USB stick | A game, with its pad | Pause |
+
 All from the PC simulator; the speed on the About page is the PC's.
 
 ## Make your own app
@@ -112,4 +119,4 @@ People install apps with [Homebrew](https://github.com/aaayd/SPAppstore), from a
 ## Licences
 
 The showcase, its component kit and apps made from them are under the [GPL 3.0](LICENSE), because they use Slint under it. The host, `src/unit.rs`, the Stopwatch, Files and DIM Test are MIT: files say so with
-`SPDX-License-Identifier: MIT`. Everything of ours without such a mark, also the simulator and the tools, is under the GPL. For an app without the GPL, start from the Stopwatch. Other people's parts: [showcase](apps/slint-showcase/THIRD-PARTY.md), [Stopwatch](apps/stopwatch-tile/THIRD-PARTY.md), [Files](apps/files/THIRD-PARTY.md), [DIM Test](apps/dim-test/THIRD-PARTY.md).
+`SPDX-License-Identifier: MIT`. Everything of ours without such a mark, also the simulator and the tools, is under the GPL. For an app without the GPL, start from the Stopwatch. NES Player is under the [GPL 2.0](apps/nes/LICENSE), because of its emulator, which must not get into a program with Slint. Other people's parts: [showcase](apps/slint-showcase/THIRD-PARTY.md), [Stopwatch](apps/stopwatch-tile/THIRD-PARTY.md), [Files](apps/files/THIRD-PARTY.md), [NES Player](apps/nes/THIRD-PARTY.md), [DIM Test](apps/dim-test/THIRD-PARTY.md).

@@ -46,6 +46,8 @@ public:
   virtual bool eventFilter(QObject *o, QEvent *e);
   static QMetaObject::Connection connect(const QObject *from, const char *signal, const QObject *to, const char *slot, Qt::ConnectionType type);
   int startTimer(int ms, Qt::TimerType type);
+  void killTimer(int id);
+  void installEventFilter(QObject *filter);
   bool setProperty(const char *name, const QVariant &v);
 protected:
   virtual void timerEvent(QTimerEvent *e);

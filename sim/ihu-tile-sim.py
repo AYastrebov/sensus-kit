@@ -88,6 +88,7 @@ class TileSim(S.Sim):
         finally: self.turn.acquire()
 
     def pump(self, wait=0):
+        while self.waves and self.waves[0][0] <= self.now(): p = self.waves.pop(0)[1]; self.w32(p + 16, self.r32(p + 16) | 1)       # sound that has been played
         if threading.get_ident() != self.gui: return self.rest(wait)
         if self.error: raise S.SimError(self.error)
         if self.exit_code is not None: raise S.GuestExit(self.exit_code)      # a second thread ended the program
@@ -122,8 +123,9 @@ class TileSim(S.Sim):
                     except S.UcError as e: self.error = self.error or f'a second thread stopped: {e} at pc {u.reg_read(A.UC_ARM_REG_PC):#x}'; self.failed(u, turns); return
                     pc = reached[0] if reached else u.reg_read(A.UC_ARM_REG_PC)
                     if in_stub(pc) and pc != end:               # a system call, not made yet
-                        name = self.stubs[(pc - S.STUBS) // 4][1]
-                        if name[:1] == '?' or name[:2] in ('gl', 'eg') and not self.second_draws: self.error = f'{name} called from a second thread'
+                        dll, name = self.stubs[(pc - S.STUBS) // 4][:2]
+                        # Android Auto+ asks for the car's sound on a thread of its own, and that works in cars
+                        if name[:1] == '?' and dll != FRAMEWORK or name[:2] in ('gl', 'eg') and not self.second_draws: self.error = f'{name} called from a second thread'
                         else: self.on_stub(u, pc, 4, None)
                         pc = u.reg_read(A.UC_ARM_REG_R12)
                     elif pc != end: pc |= u.reg_read(A.UC_ARM_REG_CPSR) >> 5 & 1
@@ -428,6 +430,7 @@ class TileSim(S.Sim):
     # ---- the rest of the car (host/car of the showcase). It follows what other apps' code expects of a unit, not a unit ----
     listeners, waves = {}, []
     def car(self, what): return what in self.o.car
+    news = []                                                            # what the car says later: (time, who, entry, two values)
     def soon(self, who, entry, a=0, b=0):
         cb = self.listeners.get(who)
         if cb: self.todo.append((self.r32(self.r32(cb) + 4 * entry), cb, a, b, 0))
@@ -442,8 +445,10 @@ class TileSim(S.Sim):
     def q_AddEventCallback_QVICIFHUInfo(self, this, cb, *_):
         if self.car('deaf'): return 0xAB00
         self.listeners['drive'] = cb
+        if self.car('silent'): return 1
         self.soon('drive', 5, 1, 1)
         self.soon('drive', 2, 3 if self.car('drives') else 0, 0xAB00 | self.car('drives'))
+        if self.car('sets-off'): self.news += [(self.now() + 2, 'drive', 2, 3, 0xAB01), (self.now() + 4, 'drive', 2, 0, 0xAB00)]
         return 1
     def q_DeleteEventCallback_QVICIFHUInfo(self, this, cb, *_): print('sim: nobody listens for driving'); return int(self.listeners.pop('drive', 0) == cb)
     def q_RequestGetSystemLanguage_QVICIFHUInfo(self, *_): return 4
@@ -459,6 +464,21 @@ class TileSim(S.Sim):
         if self.car('no-leave'): return 0
         self.soon('sound', 1, int(not self.car('busy')))
         return 1
+    music_asked = music_gone = False
+    def q_RequestAudioOutputEntertainment_QVICIFResourceStat(self, *_):
+        if self.music_gone: self.problem('the music output is asked for while another has just got it')
+        if self.music_asked: return 1                                    # an app that plays asks again and again
+        self.music_asked = True
+        print('sim: the music output is asked for')
+        if self.car('no-leave'): return 0
+        if self.car('ends-sound'): print('sim: asking for the music output ends the app', flush=True); os._exit(0)
+        if self.car('late'): self.news.append((self.now() + 1.5, 'sound', 4, 1)); return 1
+        self.soon('sound', 4, int(not self.car('busy')))
+        if self.car('radio') and not self.radioed: self.radioed = True; self.news += [(self.now() + 2, 'sound', 6, 0), (self.now() + 4, 'sound', 6, 1)]
+        return 1
+    radioed = False
+    def q_ReleaseAudioOutputEntertainment_QVICIFResourceStat(self, *_): self.music_asked = False; print('sim: the music output is given back'); return 1
+    def q_ReportStoppedOutEntertainment_QVICIFResourceStat(self, *_): self.music_gone = False; print('sim: the app says that its music has stopped'); return 1
     def q_ReleaseAudioOutputInfotainment_QVICIFResourceStat(self, *_): print('sim: the second sound output is given back'); return 1
 
     def waveOutOpen(self, out, device, f, *_):
@@ -474,13 +494,15 @@ class TileSim(S.Sim):
     def waveOutWrite(self, h, p, n, *_):
         at, length = self.r32(p), self.r32(p + 4)
         s = struct.unpack(f'<{length // 2}h', self.rd(at, length))
+        self.played += length / self.wave_rate; self.loudest = max(self.loudest, *map(abs, s))
         turns = sum(a < 0 <= b for a, b in zip(s[::2], s[2::2]))
-        print(f'sim: sound of {length / self.wave_rate:.2f} s, {turns * self.wave_rate / length:.0f} Hz, the loudest {max(map(abs, s))}')
-        if not self.car('stuck'): self.waves.append((self.now() + length / self.wave_rate, p))
+        if length >= self.wave_rate / 10: print(f'sim: sound of {length / self.wave_rate:.2f} s, {turns * self.wave_rate / length:.0f} Hz, the loudest {max(map(abs, s))}')
+        if not self.car('stuck'): self.waves.append((max(self.now(), self.waves[-1][0] if self.waves else 0) + length / self.wave_rate, p))       # one after the other
         return 0
     def waveOutReset(self, *_): self.waves.clear(); return 0
     def waveOutUnprepareHeader(self, *_): return 0
-    def waveOutClose(self, *_): print('sim: sound is closed'); return 0
+    played, loudest = 0, 0
+    def waveOutClose(self, *_): print(f'sim: sound is closed, {self.played:.1f} s in all, the loudest {self.loudest}'); self.played = self.loudest = 0; return 0
 
     def q_GetInstance_QVICIFBuiltInSpeech(self, *_): return 0x7006
     def q_Initialize_QVICIFBuiltInSpeech(self, *_): return 0
@@ -536,7 +558,7 @@ class TileSim(S.Sim):
         if v in self.texts: print(f'sim: main.qml gets {self.cstr(name).decode()} {self.texts[v]}', flush=True); return 1
         name, v = self.cstr(name).decode(), self.r32(v)
         self.props[name] = v
-        if name.startswith('back'): print(f'sim: main.qml gets {name} {v}')          # what the stopwatch had kept
+        if name.startswith(('back', 'trouble', 'asking', 'mouseOnly')): print(f'sim: main.qml gets {name} {v}')          # what the stopwatch had kept; why a game is not played; how fingers come
         return 1
 
     def slots(self, obj):
@@ -593,6 +615,12 @@ class TileSim(S.Sim):
     def q_startTimer_QObject(self, o, ms, *_):
         self.beats.append([self.now() + ms / 1000, ms / 1000, o])
         return len(self.beats)
+    watcher = None
+    def q_installEventFilter_QObject(self, o, f, *_): self.watcher = f
+    def q_killTimer_QObject(self, o, n, *_):
+        if not 0 < n <= len(self.beats) or self.beats[n - 1][0] == float('inf'): self.problem(f'killTimer({n}): there is no such timer')
+        else: self.beats[n - 1][0] = float('inf')
+        return 0
 
     # ---- Qt5Gui, Qt5Quick ----
     def q_0QGuiApplication(self, o, argc, argv, *_):
@@ -745,6 +773,11 @@ class TileSim(S.Sim):
             while self.signals and self.signals[0][0] <= t:
                 _, name, *ints = self.signals.pop(0)
                 self.emit(name, *(self.GetTickCount() if i == 'now' else int(i) if re.fullmatch(r'-?\d+', i) else i.replace('|', '\n') for i in ints))
+            while self.o.finger and self.o.finger[0][0] <= t:
+                kind = self.o.finger.pop(0)[1]
+                if not self.watcher: continue
+                e = self.alloc(16); self.wr(e + 8, struct.pack('<H', {'touch': 194, 'mouse': 2}[kind]))
+                self.todo.append((self.r32(self.r32(self.watcher) + 4 * 5), self.watcher, self.root_item or 0, e, 0))        # eventFilter: virtual function 5 of QObject
             while self.drags and self.drags[0][0] <= t:
                 _, x0, y0, x1, y1 = self.drags.pop(0)
                 self.touch(1, x0, y0)
@@ -764,7 +797,9 @@ class TileSim(S.Sim):
                     e(); continue
                 self.wr(self.args, struct.pack('<4I', *e[1:]))
                 return e[0]
-            while self.waves and self.waves[0][0] <= t: p = self.waves.pop(0)[1]; self.w32(p + 16, self.r32(p + 16) | 1)
+            for n in [n for n in self.news if n[0] <= t]:
+                self.news.remove(n); self.soon(*n[1:])
+                if n[1:] == ('sound', 6, 0): self.todo.append(lambda: setattr(self, 'music_gone', self.music_asked))        # heard, and nothing said to it yet
             if self.fixes and self.o.gps and t >= self.fixes[1]:
                 self.fixes[1] = t + 1
                 lat, lon = (round(v * 3600000) & S.U32 for v in self.o.gps)
@@ -1014,6 +1049,7 @@ def main():
     ap.add_argument('--out', help='the folder for what the step `look NAME` writes: NAME.png and NAME.json')
     ap.add_argument('--signal', action='append', default=[], type=lambda s: (float(s.split(',')[0]), *s.split(',')[1:]), metavar='T,NAME[,VALUE...]',
                     help="a signal from main.qml with numbers or texts; `now` is the unit's clock, | in a text a new line")
+    ap.add_argument('--finger', action='append', default=[], type=lambda s: (float(s.split(',')[0]), s.split(',')[1]), metavar='T,touch|mouse', help='the window gets a finger as this kind of event: only for an app that filters events')
     ap.add_argument('--live', metavar='NAME', help='each line of the standard input is a text, in JSON, which main.qml sends with the signal NAME')
     ap.add_argument('--free', type=int, default=8000, metavar='MB', help='what every volume says is free')
     ap.add_argument('--without', action='append', default=[], metavar='DLL', help='a DLL that cannot be loaded')
@@ -1025,9 +1061,9 @@ def main():
                     'message: Qt has something to say. thread: there is no second one. random: no random numbers. full: files can be made, but take no more bytes. move: a file cannot get another name. list: asking for the DLLs ends the program. slow: files get their new names slowly, and a second thread fails meanwhile')
     ap.add_argument('--date', type=lambda s: s.split('-'), metavar='YYYY-MM-DD', help="the unit's date")
     ap.add_argument('--gps-refuses', choices=('callback', 'request'), help='the unit takes only the other half of the wish for the position')
-    ap.add_argument('--car', action='append', default=[], choices=('drives', 'deaf', 'night', 'dusk', 'dies', 'dies-later', 'no-leave', 'busy', 'no-sound', 'stuck', 'dumb', 'no-text'),
+    ap.add_argument('--car', action='append', default=[], choices=('drives', 'deaf', 'night', 'dusk', 'dies', 'dies-later', 'no-leave', 'busy', 'no-sound', 'stuck', 'dumb', 'no-text', 'sets-off', 'radio', 'silent', 'late', 'ends-sound'),
                     help='drives: the car says so. deaf: it takes no listener. night, dusk: from the start, from the second question on. dies, dies-later: the first or second question for the night setting ends the app. no-leave, busy: the second sound output is refused, at once or later. '
-                    'no-sound: none opens. stuck: it never ends. dumb: no speech. no-text: speech starts and takes no text')
+                    'no-sound: none opens. stuck: it never ends. sets-off: it stands, drives after 2 s, and stands again after 4. radio: it takes the music output back after 2 s and gives it again after 4. silent: it takes the listener for driving and says nothing. late: the music output is granted after 1.5 s. ends-sound: asking for it ends the app. dumb: no speech. no-text: speech starts and takes no text')
     ap.add_argument('--gps', type=nums(2), metavar='LAT,LON', help='the position, once a second; without it none ever comes')
     ap.add_argument('--memory', action='append', default=[], type=nums(2), metavar='T,PERCENT', help='how much of the unit\'s memory is in use from then on; 50 before; in the order of time')
     ap.add_argument('--crash', action='append', default=[], type=lambda s: (float(s.split(',')[0]), s.split(',')[1]), metavar='T,read|jump|thread|both|signal|mended|again',

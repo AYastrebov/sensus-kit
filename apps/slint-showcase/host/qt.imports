@@ -19,6 +19,8 @@
 ?connect@QObject@@SA?AVConnection@QMetaObject@@PBV1@PBD01W4ConnectionType@Qt@@@Z
 ??1Connection@QMetaObject@@QAA@XZ
 ?startTimer@QObject@@QAAHHW4TimerType@Qt@@@Z
+?killTimer@QObject@@QAAXH@Z
+?installEventFilter@QObject@@QAAXPAV1@@Z
 ?setProperty@QObject@@QAA_NPBDABVQVariant@@@Z
 ??0QVariant@@QAA@H@Z
 ??0QVariant@@QAA@ABVQString@@@Z

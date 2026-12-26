@@ -79,7 +79,7 @@ Times are in seconds after the start. States: 2 hidden, 3 open tile, 4 full scre
 | `--net unit\|blocked\|offline\|wrong\|silent\|slow\|cut` ... | the internet connection |
 | `--fail memory\|disk\|full\|thread\|paint` ... | something of the unit fails |
 | `--crash T,read\|jump\|thread` ... | an error in the program |
-| `--gps LAT,LON`, `--car drives\|night` ... | the position and the car |
+| `--gps LAT,LON`, `--car drives\|sets-off\|night\|radio` ... | the position and the car: it drives, sets off later, it is night, the radio takes the sound back |
 | `--uptime SECONDS`, `--date YYYY-MM-DD` | how long the unit has been on, and its date |
 | `--close-at T`, `--exit-after T` | the app ends in good order, or as in a crash |
 
