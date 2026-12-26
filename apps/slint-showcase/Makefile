@@ -19,7 +19,7 @@ include $(IHU_SDK)/sdk.mk
 .DELETE_ON_ERROR:
 # The IHU 3.0 has a Cortex-A9: no divide instruction, no fused multiply-add. A program for the 3.2's A15 crashes there.
 IHU_CFLAGS := $(subst cortex-a15,cortex-a9,$(subst vfpv4-d16,vfpv3-d16,$(IHU_CFLAGS)))
-OBJ     := $(addprefix build/,host.o screen.o rt64.o start.o ihulib.o entry.o) $(patsubst host/car/%.c,build/%.o,$(wildcard host/car/*.c))
+OBJ     := $(addprefix build/,host.o log.o screen.o rt64.o start.o ihulib.o entry.o) $(patsubst host/car/%.c,build/%.o,$(wildcard host/car/*.c))
 
 # the internet and the position: only with the folder host/net
 ifneq ($(wildcard host/net),)
@@ -28,7 +28,7 @@ OBJ     += build/net.o build/roots.o
 TLS     := build/bearssl.lib
 # BearSSL gets its random numbers and the time from host/net/net.c
 TLS_CFLAGS := -isystem host/net/libc -I$(BEARSSL)/inc -DBR_USE_WIN32_RAND=0 -DBR_USE_WIN32_TIME=0
-build/%.o: host/net/%.c host/net/net.h host/host.h Makefile | build
+build/%.o: host/net/%.c host/net/net.h host/host.h host/log.h Makefile | build
 	$(CC) $(IHU_CFLAGS) $(TLS_CFLAGS) -c $< -o $@
 build/bearssl.lib: $(patsubst $(BEARSSL)/src/%.c,build/bearssl/%.o,$(shell find $(BEARSSL)/src -name '*.c'))
 	rm -f $@ && llvm-ar rcs $@ $^
@@ -42,11 +42,11 @@ pkg: $(EXE) app/qml/main.qml app.conf $(wildcard icons/*.png) LICENSE THIRD-PART
 	cp $(EXE) icons/*.png LICENSE THIRD-PARTY.md $(PKG)/
 	cp app/qml/main.qml $(PKG)/qml/
 	python3 $(ROOT)/tools/ihu-manifest.py app.conf $(PKG)
-build/%.o: host/%.c host/host.h Makefile | build
+build/%.o: host/%.c host/host.h host/log.h Makefile | build
 	$(CC) $(IHU_CFLAGS) -c $< -o $@
-build/%.o: host/car/%.c host/car/car.h host/host.h Makefile | build
+build/%.o: host/car/%.c host/car/car.h host/host.h host/log.h Makefile | build
 	$(CC) $(IHU_CFLAGS) -c $< -o $@
-build/%.o: host/%.cpp host/host.h host/qt51.h host/guard.h Makefile | build
+build/%.o: host/%.cpp host/host.h host/log.h host/qt51.h host/guard.h Makefile | build
 	clang++ $(IHU_CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -c $< -o $@
 build/%.o: $(IHU_SDK)/crt/%.c Makefile | build
 	$(CC) $(IHU_CFLAGS) -c $< -o $@
@@ -77,7 +77,7 @@ shots: pkg
 THIRD-PARTY.md: Cargo.lock licences.py $(wildcard host/net) $(if $(BEARSSL),$(BEARSSL)/LICENSE.txt) ui/fonts/LICENSE.txt ; python3 licences.py
 # the source zip holds all that a build needs besides the Rust crates, which Cargo.lock names
 SRC := slint-showcase-$(VERSION)-source
-FILES := apps/slint-showcase $(if $(BEARSSL),third_party/bearssl) tools/ihu-manifest.py tools/ihu-a9-check.py tools/test.py sim/ihu-sim.py sim/ihu-tile-sim.py sim/ihu_look.py sim/ihu_loop.py sim/ihu_trouble.py sim/ihu_cover.py $(addprefix OpenIHU/sdk/,crt include spec tools runtime Makefile sdk.mk LICENSE)
+FILES := apps/slint-showcase $(if $(BEARSSL),third_party/bearssl) tools/ihu-manifest.py tools/ihu-a9-check.py tools/test.py sim/ihu-sim.py sim/ihu-tile-sim.py sim/ihu_look.py sim/ihu_loop.py sim/ihu_logs.py sim/ihu_trouble.py sim/ihu_cover.py $(addprefix OpenIHU/sdk/,crt include spec tools runtime Makefile sdk.mk LICENSE)
 dist: pkg
 	mkdir -p dist && rm -rf dist/$(SRC)* dist/slint-showcase-$(VERSION).zip
 	cd $(PKG) && zip -qrX $(CURDIR)/dist/slint-showcase-$(VERSION).zip .

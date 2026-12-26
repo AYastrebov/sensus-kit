@@ -136,6 +136,13 @@ class TileSim(S.Sim):
         if self.r32(p) != 32: self.problem('GlobalMemoryStatus: the size is not set')
         self.wr(p, struct.pack('<8I', 32, load, 1 << 30, (1 << 30) // 100 * (100 - load), 0, 0, 1 << 31, 1 << 30))
 
+    def MoveFileW(self, a, b, *_):
+        a, b = self.path(a), self.path(b)
+        held = {str(getattr(h, 'name', '')) for h in self.handles.values()}
+        if 'disk' in self.o.fail or b.exists() or not a.exists() or str(a) in held or 'move' in self.o.fail: self.last_error = 32; return 0
+        a.rename(b)
+        return 1
+
     # ---- which stand-in answers ----
     def find(self, dll, name):
         if name == 'qt_next':
@@ -636,8 +643,9 @@ class TileSim(S.Sim):
                     self.beat += 1
                     self.wr(self.args, struct.pack('<4I', b[2], self.args, 0, 0))
                     return self.r32(self.r32(b[2]) + 4 * 6)       # timerEvent: virtual function 6 of QObject
-            if 'message' in self.o.fail and self.tell and t > 1:
-                a = self.alloc(8); self.new_string(a, 'something of Qt')
+            if ('message' in self.o.fail or self.o.chatter) and self.tell and t > 1:
+                a = self.alloc(8); self.new_string(a, 'something of Qt' + ' and more' * 50 * bool(self.o.chatter))
+                for _ in range(self.o.chatter): self.todo.append((self.tell, 1, a, a, 0))
                 self.todo.append((self.tell, 1, a, a, 0)); self.tell = 0
                 continue
             if self.visible and self.update_wanted and not ('paint' in self.o.fail and self.shows < 2):
@@ -876,9 +884,9 @@ def main():
     ap.add_argument('--net', choices=('unit', 'blocked', 'offline', 'wrong', 'silent', 'wide', 'names', 'half', 'slow', 'cut'), default='unit',
                     help='unit: connections pass once the app has asked as the unit wants it. blocked: never. offline: no names. wrong: another server answers. silent: nothing comes back. '
                     'wide: a firewall rule for one program does not count. names: nor for the lookup. half: the first address is refused, the second is dead, until all programs may. slow: names take a minute. cut: the line breaks after the first part of the answer')
-    ap.add_argument('--fail', action='append', default=[], choices=('memory', 'disk', 'paint', 'signal', 'message', 'thread', 'random', 'full'),
+    ap.add_argument('--fail', action='append', default=[], choices=('memory', 'disk', 'paint', 'signal', 'message', 'thread', 'random', 'full', 'move'),
                     help='memory: none left after 2 s. disk: nothing can be written. paint: Qt draws only after the window was shown a second time. signal: Qt refuses frameSwapped(). '
-                    'message: Qt has something to say. thread: there is no second one. random: no random numbers. full: files can be made, but take no more bytes')
+                    'message: Qt has something to say. thread: there is no second one. random: no random numbers. full: files can be made, but take no more bytes. move: a file cannot get another name')
     ap.add_argument('--date', type=lambda s: s.split('-'), metavar='YYYY-MM-DD', help="the unit's date")
     ap.add_argument('--gps-refuses', choices=('callback', 'request'), help='the unit takes only the other half of the wish for the position')
     ap.add_argument('--car', action='append', default=[], choices=('drives', 'deaf', 'night', 'dusk', 'dies', 'dies-later', 'no-leave', 'busy', 'no-sound', 'stuck', 'dumb', 'no-text'),
@@ -886,6 +894,7 @@ def main():
                     'no-sound: none opens. stuck: it never ends. dumb: no speech. no-text: speech starts and takes no text')
     ap.add_argument('--gps', type=nums(2), metavar='LAT,LON', help='the position, once a second; without it none ever comes')
     ap.add_argument('--memory', action='append', default=[], type=nums(2), metavar='T,PERCENT', help='how much of the unit\'s memory is in use from then on; 50 before; in the order of time')
+    ap.add_argument('--chatter', type=int, default=0, metavar='N', help='Qt has N long things to say')
     ap.add_argument('--uptime', type=float, default=600, help='seconds the unit has been on when the app starts')
     ap.add_argument('--exit-after', type=float)
     ap.add_argument('--close-at', type=float, help='seconds after which Qt ends the app in good order; --exit-after ends it as a crash would')

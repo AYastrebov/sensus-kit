@@ -16,10 +16,11 @@ from pathlib import Path
 APP, out = Path(__file__).resolve().parents[1], Path(sys.argv[2])
 sys.path.insert(0, str(APP.parents[1] / 'sim'))
 import ihu_look  # noqa: E402
+import ihu_logs  # noqa: E402
 import ihu_loop  # noqa: E402
 import ihu_trouble  # noqa: E402
 
-DATA = 'root/HDD3/Qt/@ID@/data'
+DATA, LOGS = 'root/HDD3/Qt/@ID@/data', 'root/HDD3/homebrew/logs/@LOG@'
 
 
 def saved(text, number=1):
@@ -53,8 +54,10 @@ def scene(name, args=(), want=()):
     steps, files, after, args = (SCENES[name] + ({}, {}, ())[len(SCENES[name]) - 1:]) if name in SCENES else (UNIT[name][0], {}, {}, args)
     d = out / name
     (d / DATA).mkdir(parents=True)
+    (d / LOGS).mkdir(parents=True)
+    (d / LOGS / 'view.log').write_text('the run before')
     (d / 'root/UH1').mkdir()                                       # a USB stick
-    for f, b in {'view.log': 'the run before'.encode('utf-16-le'), **files}.items(): (d / DATA / f).write_bytes(b)
+    for f, b in files.items(): (d / DATA / f).write_bytes(b)
     log, code = ihu_look.run(APP, steps, d, args=args)
     (d / 'log.txt').write_text(log)
     bad = [ln for ln in log.splitlines() if re.search('PROBLEM|ERROR|NOT |panick|Traceback', ln)] + [f'exit code {code}'] * bool(code)
@@ -80,6 +83,7 @@ with ThreadPoolExecutor(5) as pool:
     results = dict(zip((*SCENES, *UNIT), pool.map(lambda n: scene(n, *UNIT.get(n, ((),))[1:]), (*SCENES, *UNIT))))
     results['loop'] = loop.result()
     results['trouble'] = ihu_trouble.check(APP / 'build/pkg', out / 'trouble')        # no memory, no disk and the like
+    results['logs'] = ihu_logs.check(APP / 'build/pkg', out / 'logs')                 # where they are, and how many
 for name, bad in results.items():
     print('PASS' if not bad else 'FAIL', name, *bad, sep='  ')
 sys.exit(int(any(results.values())))

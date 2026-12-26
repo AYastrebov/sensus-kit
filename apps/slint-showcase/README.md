@@ -20,12 +20,12 @@ simulator only. Use it while parked. The app does not change the car's settings.
 temporary rule opens the unit's firewall (TCP 443 and UDP 53) for this program or, if the unit does not accept that, for all programs on it. The position is asked for with **Show**, and only shown: not sent, saved or logged.
 **Listen** hears whether the car drives, and locks the other pages meanwhile, until you stop it or close the app.
 **Read** shows the unit's day or night setting and the number of its language; **Day and night like the car** on the Theme page follows the first; should the app end during that question, or twice in a row right after it, the switch is off at the next start. The app
-writes a log, the chosen theme and your note to its own `data` folder and, if a USB stick is plugged in at any time while it runs, to `SlintShowcase.log` on the stick within ten seconds, with the log of the run before in
-`SlintShowcase-before.log`.
+keeps the chosen theme and your note in its own `data` folder. It writes a log to `\HDD3\homebrew\logs\SlintShowcase`, the folder that homebrew apps share, with the nine runs before it. Other apps can read it, and RemoteLogger sends it to its owner's server if you set that up.
+If a USB stick is plugged in at any time while it runs, the log is on it as `SlintShowcase.log` within ten seconds, with that of the run before as `SlintShowcase-before.log`.
 
 **IHU versions:** the way it starts follows apps that run on an IHU 3.2, so only that is listed. The program is built for the older
-processor of the IHU 3.0 as well, and is tested on both processors in the simulator. It has no background service, so the unit never
-starts it by itself. If Homebrew starts it with the car and it fails early three times in a row, it does nothing during the unit's first five minutes; an update gets a new try.
+processor of the IHU 3.0 as well, and is tested on both processors in the simulator. It has no background service, which the unit
+would start at every boot. If Homebrew starts it with the car and it fails early three times in a row, it does nothing during the unit's first five minutes; an update gets a new try.
 
 ## Install
 

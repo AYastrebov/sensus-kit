@@ -7,14 +7,14 @@ Apps in Rust + Slint for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 
 
 - `apps/slint-showcase`: the showcase, and the home of what all Rust apps share. `src/` and `ui/` are Rust and Slint, `host/` is the C++ Qt host, `app.conf` feeds the manifest.
 - `apps/stopwatch-tile`: a QML app. `qml/` is all of it; its `host/` is the showcase's without the drawing. **The smaller start for a new
-  app.** It takes `qt51.h`, `qt.imports` and `rt64.c` from `slint-showcase/host`, so a change there needs both apps' tests.
+  app.** It takes `qt51.h`, `qt.imports`, `rt64.c`, `guard.h`, `log.h` and `log.c` from `slint-showcase/host`, so a change there needs both apps' tests.
 - `apps/slint-showcase/ui/kit` and `src/shell.rs`: the components and the Slint side that every Rust app here shares. After a change there, or to `KIT.md` or
   `sim/ihu_look.py`, run `skills/sensus-slint/scripts/kit-check.py`: every line must say PASS.
 - `sim/ihu_look.py`: uses an app by the names on its screen, prints the screen as text and lists its mistakes. Look at each screen you change with it.
 - `apps/slint-showcase/tests/run.py`: `USE` has scenes by name, `DRAWN` what only pixels tell, `TIMED` what must happen at a moment. A new scene must `expect` something: one that only taps proves nothing.
 - `skills/sensus-slint`: an agent skill for making and changing Rust + Slint apps here. Read its `SKILL.md` for such work;
   `scripts/new-app.py` starts an app in `apps` and copies the host from `slint-showcase`, so after a change to that host, its
-  Makefile or the skill, make a trial app, run its tests (12 PASS lines) and delete it.
+  Makefile or the skill, make a trial app, run its tests (13 PASS lines) and delete it.
 - `images/`: the pictures of the READMEs. After a change to a screen: `make shots` in the showcase, then copy `build/shots/*.png` here.
 - The website, https://ayastrebov.github.io/sensus-slint/, is the branch `gh-pages`: plain HTML, live on push. After a release or a report from a car, update its pictures and the table "What has run in a car".
 - `third_party/bearssl`: BearSSL (MIT), for the showcase's Car page. Keep it unmodified.
@@ -26,8 +26,8 @@ Linux with clang, lld, llvm, make, rustup and uv; ImageMagick for icons. `rust-t
 
 ```sh
 make -C OpenIHU/sdk libs            # once per clone
-make -C apps/slint-showcase test    # builds, then scripted runs; must end in "99 of 99 passed", in about 4 min; needs internet; ONLY=gps for a part, SHARD=1/4 for a quarter
-make -C apps/stopwatch-tile test    # expect 7 PASS lines
+make -C apps/slint-showcase test    # builds, then scripted runs; must end in "100 of 100 passed", in about 4 min; needs internet; ONLY=gps for a part, SHARD=1/4 for a quarter
+make -C apps/stopwatch-tile test    # expect 8 PASS lines
 python3 tools/test.py               # after a change to tools, a Makefile, new-app.py or icons.py
 sim/ihu_cover.py apps/slint-showcase    # which lines no test runs, about 7 min
 make -C apps/slint-showcase run     # by hand in the simulator
@@ -53,6 +53,8 @@ A test must not depend on how fast the computer is: wait for what is on the scre
   and 3.1. `ihu-manifest.py` refuses one, and a second program in a package. Keep both checks.
 - `slint-showcase/host/guard.h` keeps an app that Homebrew starts with the car from failing at every boot. It runs before Qt and the HMI in `ihu_main`: put nothing in front of it. The test
   `loop` (`sim/ihu_loop.py`) must pass in every app, and so must `trouble` (`sim/ihu_trouble.py`): no memory, no disk, no picture.
+- Logs follow the convention of aaayd's apps ([`docs/logging.md`](https://github.com/aaayd/SPAppstore/blob/main/docs/logging.md)): `\HDD3\homebrew\logs\<App>\view.log`, ten runs, the `====` line. `slint-showcase/host/log.c`
+  does it, written anew: do not copy their `applog.h`, its licence does not fit our MIT host. The test `logs` (`sim/ihu_logs.py`) must pass in every app. Other apps can read these files and send them on: nothing private in a log.
 - `PackageID` identifies an app: keep it for ever. Taken here: `0xB5` Slint Showcase, `0xB6` Stopwatch. A new app needs its own, from `0x50` to `0xFF`.
 - `IHU` in `app.conf` lists only versions with evidence. Now 3.2: other apps that start the same way run there.
 - Icons need a margin (62 of 84 pixels, 60 of 80, 126 of 176), or they cover the name in the car's menu. The top 179 pixels of the open

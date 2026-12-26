@@ -26,10 +26,12 @@ APP = Path(__file__).resolve().parents[1]
 SIM = APP.parents[1] / 'sim/ihu-tile-sim.py'
 sys.path.insert(0, str(SIM.parent))
 import ihu_look  # noqa: E402
+import ihu_logs  # noqa: E402
 import ihu_loop  # noqa: E402
 import ihu_trouble  # noqa: E402
 
 DATA = 'HDD3/Qt/0x000000B5/data'
+LOGS = 'HDD3/homebrew/logs/SlintShowcase'
 PAGES = ('Controls', 'Motion', 'Gauges', 'Lists', 'Theme', 'Car', 'About')
 WRONG = re.compile('PROBLEM|ERROR|NOT |panick|Traceback')
 
@@ -40,7 +42,7 @@ def saved(d, name): return {f.name: text(f.read_bytes()) for f in (d / 'root' / 
 def newest_of(d, name): return max(((struct.unpack('<I', f.read_bytes()[4:8])[0], text(f.read_bytes())) for f in (d / 'root' / DATA).glob(name + '.[ab]')), default=(0, None))[1]
 def app_log(d):
     """what a tester would pass on: without the lines that tell the simulator what is on the screen"""
-    return '\n'.join(ln for ln in (d / 'root' / DATA / 'view.log').read_text(errors='replace').splitlines() if '[see]' not in ln)
+    return '\n'.join(ln for ln in (d / 'root' / LOGS / 'view.log').read_text(errors='replace').splitlines() if '[see]' not in ln)
 def value(d, look, name): return next(t['value'] for t in json.loads((d / f'{look}.json').read_text())['things'] if t['name'] == name and t['kind'] not in ('text', 'touch'))
 def place(d, look, name): return next(t['at'] for t in json.loads((d / f'{look}.json').read_text())['things'] if t['name'] == name)
 
@@ -245,7 +247,9 @@ def simulate(d, args):
 
 def drawn(name):
     args, want, check = DRAWN[name]
-    d = folder(name, {'view.log': '[ui] panicked'.encode()})
+    d = folder(name)
+    (d / 'root' / LOGS).mkdir(parents=True)
+    (d / 'root' / LOGS / 'view.log').write_bytes(b'[ui] panicked')
     log, bad = simulate(d, args)
     bad += [f'no {t!r} in the log' for t in want if t not in log]
     if not (d / 'root/UH1/SlintShowcase.log').exists(): bad.append('the log is not on the USB stick')
@@ -357,7 +361,7 @@ def late_stick():
         t = f.stat().st_mtime_ns if f.exists() else 0
         if t and t != last: last = t; time.sleep(0.2); seen.append(f.read_bytes())
         time.sleep(0.05)
-    whole = lambda x: (d / 'root' / DATA / 'view.log').read_bytes().startswith(x) and b'hidden' in x
+    whole = lambda x: (d / 'root' / LOGS / 'view.log').read_bytes().startswith(x) and b'hidden' in x
     bad = ['the stick has no log, or not the last of it'] * (not f.exists() or not whole(f.read_bytes()))
     return bad + ['the log was written again with nothing new in it'] * any(a == b for a, b in zip(seen, seen[1:])) + [f'the log was written {len(seen)} times'] * (len(seen) > 3)
 
@@ -420,7 +424,7 @@ def qml():
 shutil.rmtree(out, ignore_errors=True)
 out.mkdir(parents=True)
 JOBS = {**{n: lambda n=n: use(n) for n in USE}, **{n: lambda n=n: drawn(n) for n in DRAWN}, **{n: lambda n=n: timed(n) for n in TIMED},
-        'damaged look': damaged, 'night: a question that ends the app': deadly, 'night: a later question that ends the app': deadly_later, 'night: runs that end early': short_runs, 'late stick': late_stick, 'trouble': lambda: ihu_trouble.check(pkg, out / 'trouble'), 'loop': lambda: ihu_loop.check(pkg, out / 'loop'),
+        'damaged look': damaged, 'night: a question that ends the app': deadly, 'night: a later question that ends the app': deadly_later, 'night: runs that end early': short_runs, 'late stick': late_stick, 'trouble': lambda: ihu_trouble.check(pkg, out / 'trouble'), 'loop': lambda: ihu_loop.check(pkg, out / 'loop'), 'logs': lambda: ihu_logs.check(pkg, out / 'logs'),
         'files and threads by themselves': lambda: ihu_look.rust(APP / 'tests/unit.rs', out / 'unit-test'), 'web answers by themselves': lambda: ihu_look.rust(APP / 'src/http.rs', out / 'http-test'),
         'division by itself': division}
 def tried(f):

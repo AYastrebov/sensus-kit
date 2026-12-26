@@ -7,7 +7,7 @@
  * the app has run for half a minute or was closed in good order. After three that did not get there, the app does nothing in those five minutes:
  * no Qt, no HMI, no drawing. Opened later, it is a person who tries again, and the app starts as always.
  * The count belongs to one build of the program, so an update gets its own tries. An empty file is a count that a full disk did not take: it holds too.
- * host.cpp includes this once, after g_base. */
+ * host.cpp includes this once, after g_base and log.h. */
 enum { GUARD_BOOT = 300000, GUARD_SETTLE = 30000, GUARD_TRIES = 3 };
 struct GuardCount { char tries; BYTE program[4]; };
 static DWORD guard_began;
@@ -81,8 +81,7 @@ static void guard_clear()
   guard_file(path);
   guard_armed = false;
   if (DeleteFileW(path)) ihu_log(L"[guard] this start went well");
-  wsprintfW(path, L"%sdata\\held.log", g_base);
-  DeleteFileW(path);
+  log_drop_held();
 }
 
 /* Called now and then while the app runs */

@@ -72,7 +72,8 @@ It is made of the same kit. The app is GPL-3.0.
 - **Whether the car drives, the unit's day or night setting, its language:** `--add car` copies `host/car/` and `src/car.rs`; add `mod car;`; in the simulator `--car drives`, `--car night`. A call that the app makes by itself after a start needs the mark that `car.rs` keeps on the disk during every such call (`asking`), or a crash in it would come at every start. Other car data (car signals): not until a car has shown that the call works.
 - **The open tile** is 748x576 at 8,320. Its top 179 pixels, `banner`, get no touches: `AppWindow` draws the logo and title there. Full screen is 748x856 at 10,56. One Slint `px` is 1.75 pixels.
 - **Drawing** is on the CPU. Nothing should move while nothing changes: the `idle` test holds the tile to that.
-- A panic is logged and ends the app. The log goes to a USB stick as `NAME.log`, the one of the run before as `NAME-before.log`.
+- A panic is logged and ends the app. The log is `\HDD3\homebrew\logs\NAME\view.log`, with the nine runs before it as `view.1.log` and so on; Homebrew's RemoteLogger can send that folder. A USB stick gets the last two as `NAME.log` and
+  `NAME-before.log`. Log nothing private.
 
 ## When it breaks
 

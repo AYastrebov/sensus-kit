@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: MIT */
 #pragma once
 #include <ihu/ihu.h>
+#include "log.h"
 enum { SCREEN_W = 768, SCREEN_H = 1024 };
 #ifdef __cplusplus
 extern "C" {

@@ -122,7 +122,7 @@ def new_app():
     check('new-app: makes one', code == 0 and 'still names' not in out, out)
     if code: return
     app, read = root / 'apps/fuel-log', lambda f: (root / 'apps/fuel-log' / f).read_text(encoding='utf-8')
-    check('new-app: its names', all(t in read(f) for f, t in [('app.conf', 'ViewProcess     = fuellog.exe'), ('app.conf', '0x000000BF'), ('app.conf', 'Someone'), ('host/host.cpp', 'FuelLog.log'), ('tests/run.py', '0x000000BF')]), read('app.conf'))
+    check('new-app: its names', all(t in read(f) for f, t in [('app.conf', 'ViewProcess     = fuellog.exe'), ('app.conf', '0x000000BF'), ('app.conf', 'Someone'), ('host/host.cpp', 'LOG_NAME L"FuelLog"'), ('tests/run.py', '0x000000BF')]), read('app.conf'))
     for f in ('app_pane', 'icon', 'mini', 'tile'):
         size = subprocess.run(['magick', str(app / f'icons/{f}.png'), '-format', '%w %h %@', 'info:'], capture_output=True, text=True).stdout
         w, h, iw, ih = map(int, re.match(r'(\d+) (\d+) (\d+)x(\d+)', size).groups())
@@ -153,7 +153,7 @@ def new_app():
     app.rename(root / 'apps/other')
     code, out = make('--update', 'other')
     now = lambda f: (root / 'apps/other' / f).read_text(encoding='utf-8')
-    check('new-app --update: program and log keep their names in an app that got new ones', code == 0 and 'FuelLog.log' in now('host/host.cpp') and 'fuellog.lib' in now('Makefile'), out)
+    check('new-app --update: program and log keep their names in an app that got new ones', code == 0 and 'LOG_NAME L"FuelLog"' in now('host/host.cpp') and 'fuellog.lib' in now('Makefile'), out)
     shutil.copytree(root / 'apps/slint-showcase', root / 'apps/lab')
     code, out = make('--update', 'lab')
     check('new-app refuses to update a copy of the showcase', code and 'was not made by' in out, out)

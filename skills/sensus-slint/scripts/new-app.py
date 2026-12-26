@@ -53,7 +53,8 @@ else:
 exe, log, pid = folder.replace('-', ''), o.name.title().replace(' ', ''), f'0x{o.id:08X}'
 if o.update:                                                 # its names as they are: the app or its folder may have a new one
     exe = conf('ViewProcess').removesuffix('.exe')
-    log = re.search(r'%s\\\\(\w+)\.log"', (app / 'host/host.cpp').read_text(encoding='utf-8').replace('\\\\%s', '%s'))[1]
+    host = (app / 'host/host.cpp').read_text(encoding='utf-8')
+    log = (re.search(r'#define LOG_NAME L"(\w+)"', host) or re.search(r'%s\\\\(\w+)\.log"', host.replace('\\\\%s', '%s')))[1]        # the second: made before log.h
 swap = [('slint-showcase', folder), ('Slint Showcase', o.name), ('SlintShowcase', log), ('0x000000B5', pid), ('showcase', exe),
         ('@NAME@', o.name), ('@ID@', pid), ('@EXE@', exe), ('@LOG@', log)]
 

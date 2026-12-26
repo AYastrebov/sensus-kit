@@ -1,0 +1,88 @@
+#!/usr/bin/env python3
+"""Does an app keep its logs as the homebrew apps of a unit agreed to (host/log.c)? For every app with the shared host.
+
+  ihu_logs.py package-folder/ output-folder/      prints what is wrong; nothing, if nothing is
+
+\\HDD3\\homebrew\\logs\\<App>\\view.log is this run, view.1.log to view.9.log are those before."""
+import re
+import subprocess
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+SIM = Path(__file__).resolve().parent / 'ihu-tile-sim.py'
+LOGS = 'HDD3/homebrew/logs'
+FIRST = re.compile(rb"==== (\w+) (view|held), 20\d\d-\d\d-\d\d \d\d:\d\d:\d\d UTC by the unit's clock, (\d+) s after the unit started\r\n")
+
+
+def check(pkg, out):
+    pkg, out = Path(pkg), Path(out)
+    text = (pkg / 'ManifestFile.ini').read_bytes().decode('utf-16')
+    pid = int(re.search(r'^PackageID\s*=\s*(\w+)', text, re.M)[1], 0)
+    exe = pkg / re.search(r'^ViewProcessName\s*=\s*"([^"]+)"', text, re.M)[1]
+    bad = []
+
+    def run(where, uptime, *args, end=0.5):
+        root = out / where
+        (root / f'HDD3/Qt/0x{pid:08X}/data').mkdir(parents=True, exist_ok=True)
+        (root / 'UH1').mkdir(exist_ok=True)
+        p = subprocess.run([str(SIM), str(exe), '--id', hex(pid), '--root', str(root), '--uptime', str(uptime), '--exit-after', str(end), *args], capture_output=True, text=True, timeout=90)
+        log = p.stdout + p.stderr
+        with (out / f'{where}.txt').open('a') as f: f.write(f'---- {uptime} s after the start of the unit\n{log}')
+        bad.extend(f'{where}: {ln}' for ln in log.splitlines() if re.search('PROBLEM|ERROR|panick', ln))
+        if '[host] running' not in log and where != 'held': bad.append(f'{where}: the app does not run')
+        apps = list((root / LOGS).glob('*')) if (root / LOGS).is_dir() else []
+        return root, apps[0] if len(apps) == 1 else root / LOGS / 'nothing'
+
+    def starts(folder, program='view'):
+        """name of each file -> the seconds in its first line"""
+        return {f.name: int(m[3]) if (m := FIRST.match(f.read_bytes())) and m[2].decode() == program else None for f in folder.glob(f'{program}*.log')}
+
+    def runs():
+        for i in range(12): root, app = run('runs', 1000 + 10 * i, end=2 if i == 11 else 0.5)     # the stick gets its copy after a second
+        got, want = starts(app), {'view.log': 1110, **{f'view.{i}.log': 1110 - 10 * i for i in range(1, 10)}}
+        if got != want: bad.append(f'twelve starts leave {got}')
+        b = (app / 'view.log').read_bytes()
+        if not re.fullmatch(rb'====[ -~]+\r\n(\[\d+\] [ -~]*\r\n)+', b): bad.append('a line is no plain text with the seconds in front')
+        if m := FIRST.match(b):
+            if m[1].decode() != app.name: bad.append('the folder and the first line name different apps')
+        for stick, file in ((f'{app.name}.log', 'view.log'), (f'{app.name}-before.log', 'view.1.log')):
+            f = root / 'UH1' / stick
+            if not f.exists() or not f.read_bytes() or not (app / file).read_bytes().startswith(f.read_bytes()): bad.append(f'{stick} on the stick is not {file}')
+
+    def elsewhere():
+        (out / 'elsewhere/HDD3').mkdir(parents=True)
+        (out / 'elsewhere/HDD3/homebrew').write_bytes(b'not a folder')
+        for t in (1000, 1010): root, _ = run('elsewhere', t, end=2)
+        got = starts(root / f'HDD3/Qt/0x{pid:08X}/data')
+        if got != {'view.log': 1010, 'view.1.log': 1000}: bad.append(f'without the shared folder, the app keeps {got} in its own')
+        if len(list((root / 'UH1').glob('*.log'))) != 2: bad.append('without the shared folder, the stick gets no logs')
+
+    def read():
+        """another app reads the file at that moment: it cannot be moved, and nothing in it is lost"""
+        run('read', 1000)
+        _, app = run('read', 1010, '--fail', 'move')
+        got = [int(m[3]) for m in FIRST.finditer((app / 'view.log').read_bytes())]
+        if got != [1000, 1010] or len(list(app.iterdir())) != 1: bad.append(f'a log that cannot be moved has the runs {got}')
+
+    def long():
+        _, app = run('long', 1000, '--chatter', '1300', end=8)
+        files = {f.name: f.read_bytes() for f in app.iterdir()}
+        if sorted(files) != ['view.1.log', 'view.log'] or max(map(len, files.values())) > 513 * 1024: bad.append(f'a long run makes {({k: len(v) for k, v in files.items()})}')
+        elif sum(v.count(b'something of Qt') for v in files.values()) != (out / 'long.txt').read_text().count('something of Qt'): bad.append('a long run loses lines')
+        elif not FIRST.match(files['view.1.log']) or FIRST.match(files['view.log']): bad.append('the rest of a long run looks like a run of its own')
+
+    def held():
+        for _ in range(4): _, app = run('held', 80)
+        if list(starts(app, 'held')) != ['held.log'] or len(starts(app)) != 3: bad.append(f'after three starts that failed there are {sorted(f.name for f in app.iterdir())}')
+
+    with ThreadPoolExecutor(5) as pool:
+        for f in [pool.submit(g) for g in (runs, elsewhere, read, long, held)]: f.result()
+    return bad
+
+
+if __name__ == '__main__':
+    if len(sys.argv) != 3: sys.exit(__doc__)
+    found = check(*sys.argv[1:])
+    print(*found, sep='\n')
+    sys.exit(bool(found))
