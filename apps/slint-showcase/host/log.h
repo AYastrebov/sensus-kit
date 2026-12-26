@@ -12,6 +12,8 @@ void app_log(const wchar_t *format, ...);
 void log_to_sticks(void);                                /* now */
 void log_news(void);                                     /* every ten seconds: only if a stick is new or the log has grown */
 void log_drop_held(void);
+void log_urgent(const wchar_t *line);                    /* for crash.c: a whole line with its end, even if another thread never ends its own */
+void crash_watch(const wchar_t *version);                /* crash.c, once, after log_start: from then on an error of the program is written down */
 #ifdef __cplusplus
 }
 #endif

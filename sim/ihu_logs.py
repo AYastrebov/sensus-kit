@@ -20,6 +20,7 @@ def check(pkg, out):
     text = (pkg / 'ManifestFile.ini').read_bytes().decode('utf-16')
     pid = int(re.search(r'^PackageID\s*=\s*(\w+)', text, re.M)[1], 0)
     exe = pkg / re.search(r'^ViewProcessName\s*=\s*"([^"]+)"', text, re.M)[1]
+    version = re.search(r'^BuildVersion\s*=\s*"v?([^"]+)"', text, re.M)[1]
     bad = []
 
     def run(where, uptime, *args, end=0.5):
@@ -76,8 +77,44 @@ def check(pkg, out):
         for _ in range(4): _, app = run('held', 80)
         if list(starts(app, 'held')) != ['held.log'] or len(starts(app)) != 3: bad.append(f'after three starts that failed there are {sorted(f.name for f in app.iterdir())}')
 
-    with ThreadPoolExecutor(5) as pool:
+    def crash():
+        """an error of the program is in the log and on the stick, with the place; one that is none is not; and the log says so without the list of DLLs too"""
+        here = r'at %s\+[0-9a-f]+, called from ' % re.escape(exe.name)
+        jobs = {'read': (['read'], [r'error c0000005: reads 000000[0-9a-f]{2}, at 000[0-9a-f]{5}, .* memory in use 50 %', here]),
+                'jump': (['jump'], [r'error c0000005: runs 00000010, at 00000010,', r'at 00000010, called from ', r'perhaps through .*Qt5Core\.dll\+']),
+                'thread': (['thread'], [r'error c0000005: reads ', here]),
+                'no-list': (['read', '--without', 'toolhelp.dll'], [r'error c0000005: reads ']),
+                'signal': (['signal'], []),
+                # the unit's own code mends five errors, one of them again and again, and the sixth ends the app
+                'mended': (['mended'] + 4 * ['--crash', '1.6,mended'] + 9 * ['--crash', '1.7,again'] + ['--crash', '2.5,read'], [r'error c0000005: reads 000000(?!44)[0-9a-f]{2}, ', here]),
+                'both': (['both'], [r'error c0000005: reads ', here]),
+                'list': (['read', '--fail', 'list'], [r'error c0000005: reads ']),
+                'slow': (['signal', '--fail', 'slow', '--chatter', '1300'], [r'error c0000005: reads ', here])}
+        def one(name):
+            (kind, *more), want = jobs[name]
+            where = f'crash-{name}'
+            root = out / where
+            (root / 'UH1').mkdir(parents=True)
+            p = subprocess.run([str(SIM), str(exe), '--id', hex(pid), '--root', str(root), '--crash', f'1.5,{kind}', '--exit-after', '12' if name == 'slow' else '4', *more], capture_output=True, text=True, timeout=90)
+            log = p.stdout + p.stderr
+            (out / f'{where}.txt').write_text(log)
+            files = [next(iter(d.glob(g)), None) for d, g in ((root / LOGS, '*/view.log'), (root / 'UH1', '*.log'))]
+            got = [f.read_bytes().decode('ascii') if f else '' for f in files]
+            if name == 'slow': got = [''.join(f.read_bytes().decode('ascii') for f in d.glob(g)) for d, g in ((root / LOGS, '*/*.log'), (root / 'UH1', '*.log'))]
+            found = [f'{where}: no {w!r} in {n}' for w in want for n, t in zip(('the log', 'the copy on the stick'), got) if not re.search(w, t)]
+            lines = got[0].count('[crash]')
+            if not want and (lines or p.returncode): found.append(f'{where}: a signal is taken for an error')
+            if name == 'mended' and got[0].count('error c0000005') != 6: found.append(f'{where}: {got[0].count("error c0000005")} errors in the log, not 6')
+            if version not in got[0]: found.append(f'{where}: the log does not name the version, {version}')
+            if want and name != 'list' and (p.returncode != 1 or 'was told of its error' not in log or 'in its handler' in log): found.append(f'{where}: the error does not go its way')
+            if name == 'no-list' and lines != 1: found.append(f'{where}: {lines} lines')
+            return found + [f'{where}: {ln}' for ln in log.splitlines() if 'PROBLEM' in ln]
+        with ThreadPoolExecutor(4) as four: return [b for g in four.map(one, jobs) for b in g]
+
+    with ThreadPoolExecutor(6) as pool:
+        more = pool.submit(crash)
         for f in [pool.submit(g) for g in (runs, elsewhere, read, long, held)]: f.result()
+        bad.extend(more.result())
     return bad
 
 

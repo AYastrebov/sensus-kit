@@ -58,6 +58,7 @@ class TileSim(S.Sim):
         self.mods, self.down = {}, False
         self.beat, self.turning, self.nights, self.wide = 0, False, 0, False
         self.asked, self.permits, self.hosts, self.socks, self.wsa, self.fixes = None, set(), {}, {}, 0, None
+        self.telling = []
         self.turn, self.cpus, self.gui = threading.RLock(), [], threading.get_ident()
         super().__init__(o)
         self.next_stub = self.stub('sim', 'qt_next')
@@ -104,16 +105,17 @@ class TileSim(S.Sim):
         end = self.stub('sim', '__thread_end')
         in_stub = lambda pc: S.STUBS <= pc < S.STUBS + 0x10000
         for reg, v in ((A.UC_ARM_REG_SP, top - 0x100), (A.UC_ARM_REG_LR, end), (A.UC_ARM_REG_R0, arg)): u.reg_write(reg, v)
-        u.hook_add(S.UC_HOOK_CODE, lambda uc, *_: uc.emu_stop(), begin=S.STUBS, end=S.STUBS + 0xFFFF)
+        reached = []                                         # after a conditional call the register still has an older place
+        u.hook_add(S.UC_HOOK_CODE, lambda uc, at, *_: (reached.append(at), uc.emu_stop()), begin=S.STUBS, end=S.STUBS + 0xFFFF)
         u.hook_add(S.UC_HOOK_MEM_INVALID, self.on_fault)
         S.cover(u)
-        def go():
-            pc = fn
+        def turns(pc, end):
             while pc != end and not self.error and self.exit_code is None:
                 with self.turn:
+                    reached.clear()
                     try: u.emu_start(pc, end, timeout=4000)
-                    except S.UcError as e: self.error = self.error or f'a second thread stopped: {e} at pc {u.reg_read(A.UC_ARM_REG_PC):#x}'
-                    pc = u.reg_read(A.UC_ARM_REG_PC)
+                    except S.UcError as e: self.error = self.error or f'a second thread stopped: {e} at pc {u.reg_read(A.UC_ARM_REG_PC):#x}'; self.failed(u, turns); return
+                    pc = reached[0] if reached else u.reg_read(A.UC_ARM_REG_PC)
                     if in_stub(pc) and pc != end:               # a system call, not made yet
                         name = self.stubs[(pc - S.STUBS) // 4][1]
                         if name[:1] == '?' or name[:2] in ('gl', 'eg'): self.error = f'{name} called from a second thread'
@@ -121,11 +123,72 @@ class TileSim(S.Sim):
                         pc = u.reg_read(A.UC_ARM_REG_R12)
                     elif pc != end: pc |= u.reg_read(A.UC_ARM_REG_CPSR) >> 5 & 1
                 time.sleep(0.0003)                               # or the first thread never gets its turn
-        t = threading.Thread(target=go, daemon=True)
+        t = threading.Thread(target=turns, args=(fn, end), daemon=True)
         t.start()
         print('sim: a second thread starts')
         t.close = lambda: None
         return self.handle(t)
+
+    # ---- errors of the program ----
+    def AddVectoredExceptionHandler(self, first, fn, *_): self.handler = fn; return 0x7300
+
+    def tell_error(self, sp, code, info, regs):
+        """EXCEPTION_POINTERS below sp, as coredll hands them over"""
+        at = (sp - 0x400) & ~7
+        self.wr(at, struct.pack('<2I', at + 8, at + 0x60) + struct.pack('<5I', code, 0, 0, regs[15], len(info)) + struct.pack(f'<{len(info)}I', *info))
+        self.wr(at + 0x60, struct.pack('<18I', 0, *regs, 0x30))
+        return at
+
+    def failed(self, u, turns=None):
+        fault, self.fault = self.fault, None
+        if not self.handler or u in self.telling: return                 # an error of the handler itself is the end
+        A, error, self.error = S.A, self.error, None
+        self.telling.append(u)
+        if self.both: self.both = False; self.crash('read')
+        regs = [u.reg_read(getattr(A, f'UC_ARM_REG_{r}')) for r in ('R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 SP LR PC').split()]
+        at, end = self.tell_error(regs[13], 0xC0000005 if fault else 0xC000001D, fault or (), regs), self.stub('sim', 'told')
+        for reg, v in ((A.UC_ARM_REG_R0, at), (A.UC_ARM_REG_SP, at), (A.UC_ARM_REG_LR, end)): u.reg_write(reg, v)
+        self.told = lambda *_: u.emu_stop()
+        if turns:                                                   # a second thread, which has its turn at the moment
+            self.turn.release()
+            try: turns(self.handler, end)
+            finally: self.turn.acquire()
+        else:
+            try: u.emu_start(self.handler, end)
+            except S.UcError as e: self.error = self.error or f'the handler stopped: {e}'
+        self.telling.remove(u)
+        if self.error == error: return                              # the other thread has ended the program meanwhile
+        print(f'sim: the program was told of its error')
+        self.error = error + (f'; then in its handler: {self.error}' if self.error else '')
+
+    handler, both, mended, slowed = 0, False, 0, False
+    def crash(self, kind):
+        fn = self.r32(self.r32(self.beats[0][2]) + 4 * 6)             # timerEvent, with a wrong object
+        if kind == 'read': self.todo.append((fn, 0x10, self.args, 0, 0))
+        if kind == 'jump': self.todo.append((0x10, 0, 0, 0, 0))
+        if kind == 'both': self.both, kind = True, 'thread'           # the first thread fails while the second is told of its error
+        if kind in ('mended', 'again'):                               # an error that the unit's own code expects
+            self.mended += kind == 'mended'
+            regs = [0] * 13 + [0, 0x20001, S.STUBS + 0x100 * self.mended]
+            self.todo.append((self.handler, self.tell_error(self.alloc(0x800) + 0x800, 0xC0000005, (0, 0x44), regs), 0, 0, 0))
+        if kind == 'thread': self.CreateThread(0, 0, fn, 0x10, 0, 0)
+        if kind == 'signal': self.todo.append((self.handler, self.tell_error(self.alloc(0x800) + 0x800, 0xE06D7363, (), [0] * 16), 0, 0, 0))
+
+    def h_CreateToolhelp32Snapshot(self, flags, pid, *_):
+        if (flags, pid) != (8, 0): self.problem(f'CreateToolhelp32Snapshot({flags:#x}, {pid})')
+        if 'list' in self.o.fail: print('sim: the list of DLLs ends the program'); raise S.GuestExit(5)
+        return 0x7200
+    def h_Module32First(self, h, p, *_):
+        self.modules = [(Path(self.o.exe).name, self.base, self.brk0 - self.base), ('Qt5Core.dll', S.STUBS, 0x10000)]
+        return self.h_Module32Next(h, p)
+    def h_Module32Next(self, h, p, *_):
+        if self.r32(p) != 1076: self.problem('MODULEENTRY32: the size is not set')
+        if not self.modules: return 0
+        name, base, size = self.modules.pop(0)
+        self.w32(p + 20, base); self.w32(p + 24, size)
+        self.wr(p + 32, (name + '\0').encode('utf-16-le'))
+        return 1
+    def h_CloseToolhelp32Snapshot(self, *_): return 1
 
     def SetThreadPriority(self, h, n, *_):
         print(f'sim: thread priority {n}')
@@ -137,6 +200,12 @@ class TileSim(S.Sim):
         self.wr(p, struct.pack('<8I', 32, load, 1 << 30, (1 << 30) // 100 * (100 - load), 0, 0, 1 << 31, 1 << 30))
 
     def MoveFileW(self, a, b, *_):
+        if 'slow' in self.o.fail and self.now() > 1 and not self.slowed:      # a second thread fails while the log goes on in a new file
+            self.slowed = True
+            self.crash('thread')
+            for _ in range(800):
+                if self.error: break
+                self.rest(0.01)
         a, b = self.path(a), self.path(b)
         held = {str(getattr(h, 'name', '')) for h in self.handles.values()}
         if 'disk' in self.o.fail or b.exists() or not a.exists() or str(a) in held or 'move' in self.o.fail: self.last_error = 32; return 0
@@ -147,6 +216,8 @@ class TileSim(S.Sim):
     def find(self, dll, name):
         if name == 'qt_next':
             return self.qt_next
+        if name == 'told': return self.told
+        if dll == 'toolhelp.dll': return getattr(self, 'h_' + name, None)
         if dll in UNIT: return getattr(self, 'n_' + name, None)
         if dll in QT or dll in (IVI, FRAMEWORK, SETTINGS):
             short = name.split('@@')[0].lstrip('?') if not name.startswith('??') else name[2:].split('@@')[0]
@@ -155,6 +226,7 @@ class TileSim(S.Sim):
 
     def load(self, d):
         super().load(d)
+        self.brk0 = self.brk
         self.super_meta = self.alloc(32)     # QObject::staticMetaObject is data: its import slot holds an address
         for name, slot in self.slots_of.items():
             if str(name).startswith('?staticMetaObject@'): self.w32(slot, self.super_meta)
@@ -607,6 +679,7 @@ class TileSim(S.Sim):
             self.pump()
             t = self.now()
             if self.o.close_at and t >= self.o.close_at: print('sim: the unit closes the app'); return 0
+            while self.o.crash and self.o.crash[0][0] <= t: self.crash(self.o.crash.pop(0)[1])
             if self.script and t >= self.wake: self.wake = t + next(self.script)
             while self.states and self.states[0][0] <= t: self.set_state(int(self.states.pop(0)[1]))
             while self.signals and self.signals[0][0] <= t: 
@@ -884,9 +957,9 @@ def main():
     ap.add_argument('--net', choices=('unit', 'blocked', 'offline', 'wrong', 'silent', 'wide', 'names', 'half', 'slow', 'cut'), default='unit',
                     help='unit: connections pass once the app has asked as the unit wants it. blocked: never. offline: no names. wrong: another server answers. silent: nothing comes back. '
                     'wide: a firewall rule for one program does not count. names: nor for the lookup. half: the first address is refused, the second is dead, until all programs may. slow: names take a minute. cut: the line breaks after the first part of the answer')
-    ap.add_argument('--fail', action='append', default=[], choices=('memory', 'disk', 'paint', 'signal', 'message', 'thread', 'random', 'full', 'move'),
+    ap.add_argument('--fail', action='append', default=[], choices=('memory', 'disk', 'paint', 'signal', 'message', 'thread', 'random', 'full', 'move', 'list', 'slow'),
                     help='memory: none left after 2 s. disk: nothing can be written. paint: Qt draws only after the window was shown a second time. signal: Qt refuses frameSwapped(). '
-                    'message: Qt has something to say. thread: there is no second one. random: no random numbers. full: files can be made, but take no more bytes. move: a file cannot get another name')
+                    'message: Qt has something to say. thread: there is no second one. random: no random numbers. full: files can be made, but take no more bytes. move: a file cannot get another name. list: asking for the DLLs ends the program. slow: files get their new names slowly, and a second thread fails meanwhile')
     ap.add_argument('--date', type=lambda s: s.split('-'), metavar='YYYY-MM-DD', help="the unit's date")
     ap.add_argument('--gps-refuses', choices=('callback', 'request'), help='the unit takes only the other half of the wish for the position')
     ap.add_argument('--car', action='append', default=[], choices=('drives', 'deaf', 'night', 'dusk', 'dies', 'dies-later', 'no-leave', 'busy', 'no-sound', 'stuck', 'dumb', 'no-text'),
@@ -894,6 +967,9 @@ def main():
                     'no-sound: none opens. stuck: it never ends. dumb: no speech. no-text: speech starts and takes no text')
     ap.add_argument('--gps', type=nums(2), metavar='LAT,LON', help='the position, once a second; without it none ever comes')
     ap.add_argument('--memory', action='append', default=[], type=nums(2), metavar='T,PERCENT', help='how much of the unit\'s memory is in use from then on; 50 before; in the order of time')
+    ap.add_argument('--crash', action='append', default=[], type=lambda s: (float(s.split(',')[0]), s.split(',')[1]), metavar='T,read|jump|thread|both|signal|mended|again',
+                    help='the program reads a wrong address, jumps to one, or does so in a second thread; both: the first thread too, while that is written down. '
+                    'signal: only a C++ exception that somebody mends. mended: a wrong address that somebody mends, each time at another place; again: at the same one')
     ap.add_argument('--chatter', type=int, default=0, metavar='N', help='Qt has N long things to say')
     ap.add_argument('--uptime', type=float, default=600, help='seconds the unit has been on when the app starts')
     ap.add_argument('--exit-after', type=float)

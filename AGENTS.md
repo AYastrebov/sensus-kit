@@ -7,7 +7,7 @@ Apps in Rust + Slint for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 
 
 - `apps/slint-showcase`: the showcase, and the home of what all Rust apps share. `src/` and `ui/` are Rust and Slint, `host/` is the C++ Qt host, `app.conf` feeds the manifest.
 - `apps/stopwatch-tile`: a QML app. `qml/` is all of it; its `host/` is the showcase's without the drawing. **The smaller start for a new
-  app.** It takes `qt51.h`, `qt.imports`, `rt64.c`, `guard.h`, `log.h` and `log.c` from `slint-showcase/host`, so a change there needs both apps' tests.
+  app.** It takes `qt51.h`, `qt.imports`, `rt64.c`, `guard.h`, `log.h`, `log.c` and `crash.c` from `slint-showcase/host`, so a change there needs both apps' tests.
 - `apps/slint-showcase/ui/kit` and `src/shell.rs`: the components and the Slint side that every Rust app here shares. After a change there, or to `KIT.md` or
   `sim/ihu_look.py`, run `skills/sensus-slint/scripts/kit-check.py`: every line must say PASS.
 - `sim/ihu_look.py`: uses an app by the names on its screen, prints the screen as text and lists its mistakes. Look at each screen you change with it.
@@ -55,6 +55,7 @@ A test must not depend on how fast the computer is: wait for what is on the scre
   `loop` (`sim/ihu_loop.py`) must pass in every app, and so must `trouble` (`sim/ihu_trouble.py`): no memory, no disk, no picture.
 - Logs follow the convention of aaayd's apps ([`docs/logging.md`](https://github.com/aaayd/SPAppstore/blob/main/docs/logging.md)): `\HDD3\homebrew\logs\<App>\view.log`, ten runs, the `====` line. `slint-showcase/host/log.c`
   does it, written anew: do not copy their `applog.h`, its licence does not fit our MIT host. The test `logs` (`sim/ihu_logs.py`) must pass in every app. Other apps can read these files and send them on: nothing private in a log.
+- `slint-showcase/host/crash.c` writes `[crash]` lines when the program fails, the stopwatch takes it too. `showcase.exe+1fe2` there is address `10000 + 1fe2` in `build/showcase.map` of the same source (the tag). A `[crash]` line need not be the end: the unit's own code may mend its errors.
 - `PackageID` identifies an app: keep it for ever. Taken here: `0xB5` Slint Showcase, `0xB6` Stopwatch. A new app needs its own, from `0x50` to `0xFF`.
 - `IHU` in `app.conf` lists only versions with evidence. Now 3.2: other apps that start the same way run there.
 - Icons need a margin (62 of 84 pixels, 60 of 80, 126 of 176), or they cover the name in the car's menu. The top 179 pixels of the open

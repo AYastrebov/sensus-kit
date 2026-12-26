@@ -20,7 +20,7 @@ from collections import deque
 from pathlib import Path
 
 import glfw
-from unicorn import Uc, UcError, UC_ARCH_ARM, UC_MODE_ARM, UC_HOOK_CODE, UC_HOOK_EDGE_GENERATED, UC_HOOK_MEM_INVALID, UC_PROT_ALL, UC_PROT_READ, UC_PROT_EXEC
+from unicorn import Uc, UcError, UC_ARCH_ARM, UC_MODE_ARM, UC_HOOK_CODE, UC_HOOK_EDGE_GENERATED, UC_HOOK_MEM_INVALID, UC_MEM_WRITE_UNMAPPED, UC_PROT_ALL, UC_PROT_READ, UC_PROT_EXEC
 from unicorn import arm_const as A
 
 
@@ -82,7 +82,7 @@ class Sim:
         self.uc.ctl_set_cpu_model({'a9': A.UC_CPU_ARM_CORTEX_A9, 'a15': A.UC_CPU_ARM_CORTEX_A15}[o.cpu])
         self.uc.mem_map_ptr(NULL_TOP, MEM - NULL_TOP, UC_PROT_ALL, self.host + NULL_TOP)
         self.uc.mem_map(STUBS, 0x10000, UC_PROT_READ | UC_PROT_EXEC)
-        self.error = self.exit_code = None
+        self.error = self.exit_code = self.fault = None
         self.stubs, self.stub_of, self.blocks, self.free = [], {}, {}, {}
         self.handles, self.next_handle = {}, 0x100
         self.classes, self.windows, self.timers = {}, {}, {}
@@ -198,14 +198,17 @@ class Sim:
         except UcError as e:
             if not self.error and self.exit_code is None:
                 self.error = f'CPU stopped: {e} at pc {u.reg_read(A.UC_ARM_REG_PC):#x}'
+            self.failed(u)
         if self.error:
             print(f'sim: ERROR {self.error}', file=sys.stderr)
             return 1
         print(f'sim: app exited with code {self.exit_code}')
         return self.exit_code or 0
 
+    def failed(self, uc): pass                                    # a program's own handler for errors: ihu-tile-sim.py
+
     def on_fault(self, uc, access, addr, size, value, _):
-        self.error = f'access violation at {addr:#x}, pc {uc.reg_read(A.UC_ARM_REG_PC):#x}'
+        self.error, self.fault = f'access violation at {addr:#x}, pc {uc.reg_read(A.UC_ARM_REG_PC):#x}', (int(access == UC_MEM_WRITE_UNMAPPED), addr)
         return False
 
     def on_stub(self, uc, addr, size, _):

@@ -19,7 +19,7 @@ include $(IHU_SDK)/sdk.mk
 .DELETE_ON_ERROR:
 # The IHU 3.0 has a Cortex-A9: no divide instruction, no fused multiply-add. A program for the 3.2's A15 crashes there.
 IHU_CFLAGS := $(subst cortex-a15,cortex-a9,$(subst vfpv4-d16,vfpv3-d16,$(IHU_CFLAGS)))
-OBJ     := $(addprefix build/,host.o log.o screen.o rt64.o start.o ihulib.o entry.o) $(patsubst host/car/%.c,build/%.o,$(wildcard host/car/*.c))
+OBJ     := $(addprefix build/,host.o log.o crash.o screen.o rt64.o start.o ihulib.o entry.o) $(patsubst host/car/%.c,build/%.o,$(wildcard host/car/*.c))
 
 # the internet and the position: only with the folder host/net
 ifneq ($(wildcard host/net),)
@@ -46,8 +46,8 @@ build/%.o: host/%.c host/host.h host/log.h Makefile | build
 	$(CC) $(IHU_CFLAGS) -c $< -o $@
 build/%.o: host/car/%.c host/car/car.h host/host.h host/log.h Makefile | build
 	$(CC) $(IHU_CFLAGS) -c $< -o $@
-build/%.o: host/%.cpp host/host.h host/log.h host/qt51.h host/guard.h Makefile | build
-	clang++ $(IHU_CFLAGS) -std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -c $< -o $@
+build/%.o: host/%.cpp host/host.h host/log.h host/qt51.h host/guard.h app.conf Makefile | build
+	clang++ $(IHU_CFLAGS) -DVERSION='L"$(VERSION)"' -std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics -c $< -o $@
 build/%.o: $(IHU_SDK)/crt/%.c Makefile | build
 	$(CC) $(IHU_CFLAGS) -c $< -o $@
 build/entry.o: $(IHU_SDK)/crt/entry.s | build
@@ -58,7 +58,7 @@ $(QT)/libihu_qt.a: host/qt.imports | build
 $(RUST): rustflags.py ui/fonts/none.conf $(wildcard src/*.rs icons/icon.svg) $(wildcard ui/*.slint ui/icons/*.svg ui/kit/*.slint ui/kit/icons/*.svg) Cargo.toml Cargo.lock build.rs armv7-ihu-ce7.json .cargo/config.toml
 	FONTCONFIG_FILE="$(CURDIR)/ui/fonts/none.conf" CARGO_ENCODED_RUSTFLAGS="$$(python3 rustflags.py)" cargo build --release
 $(EXE): $(OBJ) $(RUST) $(QT)/libihu_qt.a $(TLS)
-	$(LD) /machine:arm /filealign:0x1000 /subsystem:windows /entry:ihu_arm_entry /nodefaultlib /base:0x10000 /Brepro \
+	$(LD) /machine:arm /filealign:0x1000 /subsystem:windows /entry:ihu_arm_entry /nodefaultlib /base:0x10000 /Brepro /map:build/showcase.map \
 	  /merge:.rdata=.data /out:$@ $(OBJ) $(RUST) $(TLS) $(QT)/libihu_qt.a $(QT)/Qt5Core.lib $(QT)/Qt5Gui.lib $(QT)/Qt5Quick.lib \
 	  $(IHU_SDK)/lib/libihu_coredll.a $(IHU_SDK)/lib/coredll.lib
 	python3 $(IHU_SDK)/tools/ihu-cefix.py $@

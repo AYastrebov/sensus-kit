@@ -69,13 +69,32 @@ static void put_line(const wchar_t *w, int n)
   DWORD put = 0;
   for (int i = 0; i < n; i++) a[i] = w[i] < 128 ? (char)w[i] : '?';
   while (__atomic_exchange_n(&busy, 1, __ATOMIC_ACQUIRE)) Sleep(1);
-  if (file != INVALID_HANDLE_VALUE && size > MOST) { CloseHandle(file); begin(); }
+  if (file != INVALID_HANDLE_VALUE && size > MOST) { CloseHandle(file); file = INVALID_HANDLE_VALUE; begin(); }
   if (file != INVALID_HANDLE_VALUE) {
     WriteFile(file, a, (DWORD)n, &put, 0);
     FlushFileBuffers(file);                              /* the unit may lose its power at any time */
     size += put;
   }
   __atomic_store_n(&busy, 0, __ATOMIC_RELEASE);
+}
+
+void log_urgent(const wchar_t *w)
+{
+  static char a[560];                                    /* the stack may be full. One caller at a time */
+  DWORD put = 0;
+  int n = 0, ours = 0;
+  OutputDebugStringW(w);
+  for (; w[n] && n < 559; n++) a[n] = w[n] < 128 ? (char)w[n] : '?';
+  for (int i = 0; i < 500 && !(ours = !__atomic_exchange_n(&busy, 1, __ATOMIC_ACQUIRE)); i++) Sleep(1);       /* the thread that has it may be the one that failed */
+  HANDLE f = file;
+  if (f != INVALID_HANDLE_VALUE && WriteFile(f, a, (DWORD)n, &put, 0)) { FlushFileBuffers(f); size += put; }
+  if (!put && stem[0]) {                                 /* the other thread is between two files, or stuck there */
+    static wchar_t path[340];
+    path_of(path, 0);
+    f = CreateFileW(path, GENERIC_WRITE, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (f != INVALID_HANDLE_VALUE) { SetFilePointer(f, 0, 0, 2 /* FILE_END */); WriteFile(f, a, (DWORD)n, &put, 0); FlushFileBuffers(f); CloseHandle(f); }
+  }
+  if (ours) __atomic_store_n(&busy, 0, __ATOMIC_RELEASE);
 }
 
 /* CE may begin its clock up to three minutes before zero */
