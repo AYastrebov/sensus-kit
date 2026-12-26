@@ -6,7 +6,7 @@ It is made so that a coding agent can build a good app with it, and works as wel
 > [!CAUTION]
 > Unofficial software can permanently damage a head unit. You use this at your own risk, without any warranty. Use the apps only while parked.
 
-**Only want to use the apps?** They are in **[sensus-apps](https://github.com/AYastrebov/sensus-apps)**, for Homebrew on the unit.
+**Only want to use the apps?** See [Install the apps](#install-the-apps).
 
 | Open tile | Controls | Gauges | Themes |
 |---|---|---|---|
@@ -15,6 +15,16 @@ It is made so that a coding agent can build a good app with it, and works as wel
 The Slint Showcase in the PC simulator.
 
 **State:** beta. Showcase 0.1.0 ran in one car, with an IHU 3.2. Everything later has run in the simulator only, as far as we know.
+
+## Install the apps
+
+The finished apps are in **[AYastrebov/sensus-apps](https://github.com/AYastrebov/sensus-apps)**, a repository for **[Homebrew](https://github.com/aaayd/SPAppstore)**, aaayd's app installer that runs on the head unit.
+
+1. Install Homebrew on the unit, as [its README](https://github.com/aaayd/SPAppstore#install) says. Read its warnings first, above all with an IHU 3.0 or 3.1: **never 1.1.3 or older** there.
+2. In Homebrew: **Repositories**, **Add repository**, type `AYastrebov/sensus-apps`, **Add**.
+3. **Apps**, choose **Slint Showcase** or **Stopwatch**, **Install**. Both are listed for the IHU 3.2.
+
+What has been tried in a car, and what to do if a unit keeps restarting, is in the [README of sensus-apps](https://github.com/AYastrebov/sensus-apps#readme).
 
 ## What you get
 
@@ -50,7 +60,11 @@ To try the showcase: `make -C apps/slint-showcase run`, then F for full screen, 
 
 ## Publish it
 
-An app goes to people through a repository for Homebrew: see its [sample repository](https://github.com/aaayd/SPAppstore-SampleRepo). `make dist` makes the package and, for the GPL, a zip of its source.
+People install apps with [Homebrew](https://github.com/aaayd/SPAppstore), from any public GitHub repository that has an app list.
+
+1. `make -C apps/fuel-log dist` makes the package and, for the GPL, a zip of its source.
+2. Make a repository for your packages, as the [sample repository](https://github.com/aaayd/SPAppstore-SampleRepo) shows. [sensus-apps](https://github.com/AYastrebov/sensus-apps) is an example with two apps.
+3. People add it in Homebrew by its name, `you/your-repository`. To be in the list that Homebrew starts with, make a pull request to [SPAppstore-Repo](https://github.com/aaayd/SPAppstore-Repo#add-your-app).
 
 ## Licences
 
