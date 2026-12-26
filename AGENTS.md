@@ -13,7 +13,7 @@ Apps in Rust + Slint for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 
 - `apps/files`: a file manager, QML with a Rust side without Slint (`src/`), MIT. **The start for a QML app that needs more than QML can do**: texts go both ways through `host/host.cpp`. No car has run it. Only `\UH*` and its own folder may ever be
   changed: `Rules` in `src/files.rs` decides that, and the tests `where_things_may_change` and `nothing_of_the_unit_is_touched` must stay. It takes the stopwatch's shared files and `src/unit.rs` from `slint-showcase`.
 - `apps/nes`: NES Player, GPL-2.0: QML, the shared host files, and the emulator `third_party/quicknes` (keep it unmodified) on a second thread that the sound output paces. No car has run it. It has no games and must never
-  get any without a licence that allows it. A game goes on only when the car, or a person who was asked, says that it stands: the tests `drives`, `sets-off` and `silent*` must stay.
+  get any without a licence that allows it. A game goes on only when the car, or a person who was asked, says that it stands: the tests `drives`, `sets-off` and `silent*` must stay. It writes only to `data\games` of its own folder, never to a stick but for its log: the tests `keep` and `copy-*` must stay.
 - `apps/slint-showcase/ui/kit` and `src/shell.rs`: the components and the Slint side that every Rust app here shares. After a change there, or to `KIT.md` or
   `sim/ihu_look.py`, run `skills/sensus-slint/scripts/kit-check.py`: every line must say PASS.
 - `sim/ihu_look.py`: uses an app by the names on its screen, prints the screen as text and lists its mistakes. Look at each screen you change with it.
@@ -39,7 +39,7 @@ make -C apps/slint-showcase test    # builds, then scripted runs; must end in "1
 make -C apps/stopwatch-tile test    # expect 8 PASS lines
 make -C apps/dim-test -j5 test      # expect 24 PASS lines, about 35 s
 make -C apps/files test             # expect 12 PASS lines, about a minute
-make -C apps/nes test               # expect 36 PASS lines, about a minute
+make -C apps/nes test               # expect 41 PASS lines, about a minute
 python3 tools/test.py               # after a change to tools, a Makefile, new-app.py or icons.py
 sim/ihu_cover.py apps/slint-showcase    # which lines no test runs, about 7 min
 make -C apps/slint-showcase run     # by hand in the simulator
