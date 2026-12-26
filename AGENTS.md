@@ -19,6 +19,7 @@ Apps in Rust + Slint for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 
   Makefile or the skill, make a trial app, run its tests (13 PASS lines) and delete it.
 - `sim/ihu-aa-sim.py`: another author's app, [Android Auto+](https://github.com/aaayd/SensusAndroidAutoPlus) (GPL-3.0), in a window: its real `core/` and `qml/` from a clone given with `--source`, with a make-believe
   phone or a real one. Its `src/` is imitated, not run. It reads the structures from the app's `core/aa.h` and refuses a version it does not know. `--test DIR` (about 20 s, also with `--map still`) must end in "all passed".
+- `sim/README.md`: the simulators explained for people. Change it with their options.
 - `images/`: the pictures of the READMEs. After a change to a screen: `make shots` in the showcase, then copy `build/shots/*.png` here.
 - The website, https://ayastrebov.github.io/sensus-slint/, is the branch `gh-pages`: plain HTML, live on push. After a release or a report from a car, update its pictures and the table "What has run in a car".
 - `third_party/bearssl`: BearSSL (MIT), for the showcase's Car page. Keep it unmodified.
