@@ -27,7 +27,7 @@ Linux with clang, lld, llvm, make, rustup and uv; ImageMagick for icons. `rust-t
 ```sh
 make -C OpenIHU/sdk libs            # once per clone
 make -C apps/slint-showcase test    # builds, then scripted runs; must end in "99 of 99 passed", in about 4 min; needs internet; ONLY=gps for a part, SHARD=1/4 for a quarter
-make -C apps/stopwatch-tile test    # expect 6 PASS lines
+make -C apps/stopwatch-tile test    # expect 7 PASS lines
 python3 tools/test.py               # after a change to tools, a Makefile, new-app.py or icons.py
 sim/ihu_cover.py apps/slint-showcase    # which lines no test runs, about 7 min
 make -C apps/slint-showcase run     # by hand in the simulator

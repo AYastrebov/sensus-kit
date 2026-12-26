@@ -408,7 +408,9 @@ class TileSim(S.Sim):
     def q_1Connection_QMetaObject(self, *_): return 0
 
     def q_setProperty_QObject(self, o, name, v, *_):
-        self.props[self.cstr(name).decode()] = self.r32(v)
+        name, v = self.cstr(name).decode(), self.r32(v)
+        self.props[name] = v
+        if name.startswith('back'): print(f'sim: main.qml gets {name} {v}')          # what the stopwatch had kept
         return 1
 
     def slots(self, obj):
@@ -446,7 +448,7 @@ class TileSim(S.Sim):
     def q_connect_QObject(self, ret, sender, signal, recv, slot, how, *_):
         sig, sl = self.cstr(signal).decode(), self.cstr(slot).decode()
         slots, call = self.slots(recv)
-        known = ('2afterRendering()', '2frameSwapped()', '2notifyWillSetWidgetState()', '2notifyDidSetWidgetState()', '2touched(int,int,int)', '2wantsFullScreen()')
+        known = ('2afterRendering()', '2frameSwapped()', '2notifyWillSetWidgetState()', '2notifyDidSetWidgetState()', '2touched(int,int,int)', '2wantsFullScreen()', '2kept(int,int,int)', '2lapped(int,int,int)')
         if 'signal' in self.o.fail and sig == '2frameSwapped()': self.w32(ret, 0); return ret
         ok = sig in known and sl[:1] == '1' and sl[1:] in slots
         if not ok:
@@ -600,7 +602,9 @@ class TileSim(S.Sim):
             if self.o.close_at and t >= self.o.close_at: print('sim: the unit closes the app'); return 0
             if self.script and t >= self.wake: self.wake = t + next(self.script)
             while self.states and self.states[0][0] <= t: self.set_state(int(self.states.pop(0)[1]))
-            while self.signals and self.signals[0][0] <= t: self.emit(self.signals.pop(0)[1])
+            while self.signals and self.signals[0][0] <= t: 
+                _, name, *ints = self.signals.pop(0)
+                self.emit(name, *(self.GetTickCount() if i == 'now' else int(i) for i in ints))
             while self.drags and self.drags[0][0] <= t:
                 _, x0, y0, x1, y1 = self.drags.pop(0)
                 self.touch(1, x0, y0)
@@ -867,7 +871,7 @@ def main():
     ap.add_argument('--shot', action='append', default=[], type=lambda s: (float(s.split(',', 1)[0]), s.split(',', 1)[1]), metavar='T,FILE.png')
     ap.add_argument('--step', action='append', default=[], help='see ihu_look.py; not together with --state')
     ap.add_argument('--out', help='the folder for what the step `look NAME` writes: NAME.png and NAME.json')
-    ap.add_argument('--signal', action='append', default=[], type=lambda s: (float(s.split(',')[0]), s.split(',')[1]), metavar='T,NAME', help='a signal without arguments from main.qml')
+    ap.add_argument('--signal', action='append', default=[], type=lambda s: (float(s.split(',')[0]), *s.split(',')[1:]), metavar='T,NAME[,INT...]', help="a signal from main.qml; `now` is the unit's clock")
     ap.add_argument('--without', action='append', default=[], metavar='DLL', help='a DLL that cannot be loaded')
     ap.add_argument('--net', choices=('unit', 'blocked', 'offline', 'wrong', 'silent', 'wide', 'names', 'half', 'slow', 'cut'), default='unit',
                     help='unit: connections pass once the app has asked as the unit wants it. blocked: never. offline: no names. wrong: another server answers. silent: nothing comes back. '
