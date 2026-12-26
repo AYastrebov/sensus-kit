@@ -1,0 +1,37 @@
+sim: not implemented (stops if called): qt5core.dll!?childEvent@QObject@@MAAXPAVQChildEvent@@@Z, qt5core.dll!?connectNotify@QObject@@MAAXABVQMetaMethod@@@Z, qt5core.dll!?customEvent@QObject@@MAAXPAVQEvent@@@Z, qt5core.dll!?disconnectNotify@QObject@@MAAXABVQMetaMethod@@@Z, qt5core.dll!?event@QObject@@UAA_NPAVQEvent@@@Z, qt5core.dll!?eventFilter@QObject@@UAA_NPAV1@PAVQEvent@@@Z, qt5core.dll!?qt_metacall@QObject@@UAAHW4Call@QMetaObject@@HPAPAX@Z, qt5core.dll!?qt_metacast@QObject@@UAAPAXPBD@Z, qt5core.dll!?staticMetaObject@QObject@@2UQMetaObject@@B
+   0.013 [host] DIM Test 0.1.0-beta in \HDD3\Qt\0x000000B9\app\, arguments: 0x00000004 0x000000b9 "" "" 0:3:1:0:0x0a:2
+sim: Qt got ['dimtest.exe', '0x00000004', '0x000000b9', '', '', '0:3:1:0:0x0a:2']
+sim: QML \HDD3\Qt\0x000000B9\app\qml\main.qml 
+sim: tile text 'DIM Test', picture '\\HDD3\\Qt\\0x000000B9\\app\\tile.png'
+   0.017 [host] place 0,0 0 x 0, free from 0,0, state 2
+   0.018 [host] running
+sim: HMI state 4
+sim: tile text '', picture ''
+   0.303 [host] place 10,56 748 x 856, free from 10,56, state 4
+   0.304 [host] shown
+   0.596 [host] first frame
+   1.000 [dim] start
+sim: a second thread starts
+   1.004 [dim] step 1
+   1.008 [dim] step 2
+   1.013 [dim] surface 1: 640 x 480, buffers 30000000 and 3012c000
+   1.015 [dim] step 3
+   3.024 [dim] before: the picture changed 0 times in 2000 ms
+   3.027 [dim] step 4
+   3.031 [dim] step 5
+   3.034 [dim] step 6
+   3.038 [dim] step 7
+   3.042 [dim] step 8
+   3.046 [dim] step 9
+   3.050 [dim] step 10
+   3.099 [dim] first frame given, after 19 ms
+   5.001 [dim] asked to stop
+   5.025 [dim] 37 frames in 1970 ms, 36 of them seen on display, slowest swap 19 ms, OpenGL error 0
+   5.028 [dim] step 11
+   5.075 [dim] step 12
+   5.079 [dim] after: the picture changed 0 times in 3000 ms
+   5.081 [dim] stopped
+sim: --exit-after reached
+sim: app exited with code 0
+sim: 1 frames, 0 problems
+sim: driver display: layer on, 40 frames of ours, 0 of the navigation, buffers transparent, surface given back

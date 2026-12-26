@@ -1,0 +1,22 @@
+sim: not implemented (stops if called): qt5core.dll!?childEvent@QObject@@MAAXPAVQChildEvent@@@Z, qt5core.dll!?connectNotify@QObject@@MAAXABVQMetaMethod@@@Z, qt5core.dll!?customEvent@QObject@@MAAXPAVQEvent@@@Z, qt5core.dll!?disconnectNotify@QObject@@MAAXABVQMetaMethod@@@Z, qt5core.dll!?event@QObject@@UAA_NPAVQEvent@@@Z, qt5core.dll!?eventFilter@QObject@@UAA_NPAV1@PAVQEvent@@@Z, qt5core.dll!?qt_metacall@QObject@@UAAHW4Call@QMetaObject@@HPAPAX@Z, qt5core.dll!?qt_metacast@QObject@@UAAPAXPBD@Z, qt5core.dll!?staticMetaObject@QObject@@2UQMetaObject@@B
+   0.007 [host] DIM Test 0.1.0-beta in \HDD3\Qt\0x000000B9\app\, arguments: 0x00000004 0x000000b9 "" "" 0:3:1:0:0x0a:2
+sim: Qt got ['dimtest.exe', '0x00000004', '0x000000b9', '', '', '0:3:1:0:0x0a:2']
+sim: QML \HDD3\Qt\0x000000B9\app\qml\main.qml 
+sim: tile text 'DIM Test', picture '\\HDD3\\Qt\\0x000000B9\\app\\tile.png'
+   0.009 [host] place 0,0 0 x 0, free from 0,0, state 2
+   0.009 [host] running
+sim: HMI state 3
+sim: tile text '', picture ''
+   0.302 [host] place 8,320 748 x 576, free from 8,499, state 3
+   0.302 [host] shown
+   0.611 [host] first frame
+sim: HMI state 4
+sim: tile text '', picture ''
+   1.002 [host] place 10,56 748 x 856, free from 10,56, state 4
+sim: HMI state 2
+sim: tile text 'DIM Test', picture '\\HDD3\\Qt\\0x000000B9\\app\\tile.png'
+   2.001 [host] place 0,0 0 x 0, free from 0,0, state 2
+   2.001 [host] hidden
+sim: --exit-after reached
+sim: app exited with code 0
+sim: 1 frames, 0 problems

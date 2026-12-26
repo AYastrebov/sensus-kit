@@ -1,0 +1,7 @@
+==== DimTest view, 2026-12-26 17:57:07 UTC by the unit's clock, 600 s after the unit started
+[600] [host] DIM Test 0.1.0-beta in \HDD3\Qt\0x000000B9\app\, arguments: 0x00000004 0x000000b9 "" "" 0:3:1:0:0x0a:2
+[600] [host] NOT connected: 2frameSwapped()
+[600] [host] place 0,0 0 x 0, free from 0,0, state 2
+[600] [host] running
+[600] [host] place 8,320 748 x 576, free from 8,499, state 3
+[600] [host] shown

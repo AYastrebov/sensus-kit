@@ -1,0 +1,25 @@
+==== DimTest view, 2026-12-26 17:57:31 UTC by the unit's clock, 600 s after the unit started
+[600] [host] DIM Test 0.1.0-beta in \HDD3\Qt\0x000000B9\app\, arguments: 0x00000004 0x000000b9 "" "" 0:3:1:0:0x0a:2
+[600] [host] place 0,0 0 x 0, free from 0,0, state 2
+[600] [host] running
+[600] [host] place 10,56 748 x 856, free from 10,56, state 4
+[600] [host] shown
+[600] [host] first frame
+[601] [dim] start
+[601] [dim] step 1
+[601] [dim] step 2
+[601] [dim] surface 1: 640 x 480, buffers 30000000 and 3012c000
+[601] [dim] step 3
+[603] [dim] before: the picture changed 0 times in 2000 ms
+[603] [dim] step 4
+[603] [dim] step 5
+[603] [dim] step 6
+[603] [dim] step 7
+[603] [dim] step 8
+[603] [dim] step 9
+[603] [dim] step 10
+[603] [dim] first frame given, after 18 ms
+[606] [dim] no progress for three seconds, at step 10 after 3 frames
+[608] [host] closed
+[608] [dim] asked to stop
+[609] [dim] still busy at step 10: not waiting any longer
