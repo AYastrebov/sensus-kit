@@ -346,8 +346,10 @@ def short_runs():
     """one run that ends soon after the question may be the ignition; two in a row are taken for the question's fault"""
     d = folder('short runs', {'follow.a': record(1, b'1 0')})
     run = lambda n, steps: ihu_look.run(APP, steps, d / n, keep=d / 'root')[0]
-    logs = [run('one', ['full']), run('two', ['full', 'tap Theme', 'expect-on Day and night like the car']), run('three', ['full', 'tap Theme', 'expect-off Day and night like the car', 'expect Turned off'])]
-    return [ln for log in logs for ln in log.splitlines() if WRONG.search(ln)]
+    logs = [run('one', ['full']), run('two', ['full']), run('three', ['full', 'tap Theme', 'expect-off Day and night like the car', 'expect Turned off'])]
+    # the first two must end within five seconds, on a slow computer too: so their log tells whether they asked, not the screen
+    asked = ['asks for the night setting' in log for log in logs]
+    return [ln for log in logs for ln in log.splitlines() if WRONG.search(ln)] + [f'the three runs asked: {asked}'] * (asked != [True, True, False])
 
 
 def late_stick():
