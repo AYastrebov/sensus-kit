@@ -16,6 +16,7 @@ Apps in Rust + Slint for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 
   `scripts/new-app.py` starts an app in `apps` and copies the host from `slint-showcase`, so after a change to that host, its
   Makefile or the skill, make a trial app, run its tests (12 PASS lines) and delete it.
 - `images/`: the pictures of the READMEs. After a change to a screen: `make shots` in the showcase, then copy `build/shots/*.png` here.
+- The website, https://ayastrebov.github.io/sensus-slint/, is the branch `gh-pages`: plain HTML, live on push. After a release or a report from a car, update its pictures and the table "What has run in a car".
 - `third_party/bearssl`: BearSSL (MIT), for the showcase's Car page. Keep it unmodified.
 - `OpenIHU/sdk`: other people's code (x119/OpenIHU, MIT). Keep it unmodified.
 

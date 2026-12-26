@@ -6,7 +6,7 @@ It is made so that a coding agent can build a good app with it, and works as wel
 > [!CAUTION]
 > Unofficial software can permanently damage a head unit. You use this at your own risk, without any warranty. Use the apps only while parked.
 
-**Only want to use the apps?** See [Install the apps](#install-the-apps).
+**Only want to use the apps?** See [Install the apps](#install-the-apps). A short tour is on [the website](https://ayastrebov.github.io/sensus-slint/).
 
 | Open tile | Controls | Gauges | Themes |
 |---|---|---|---|
