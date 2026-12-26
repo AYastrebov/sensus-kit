@@ -20,9 +20,12 @@ The Slint Showcase in the PC simulator. [More screenshots](#screenshots)
 
 The finished apps are in **[AYastrebov/sensus-apps](https://github.com/AYastrebov/sensus-apps)**, a repository for **[Homebrew](https://github.com/aaayd/SPAppstore)**, aaayd's app installer that runs on the head unit.
 
-1. Install Homebrew on the unit, as [its README](https://github.com/aaayd/SPAppstore#install) says. Read its warnings first, above all with an IHU 3.0 or 3.1: **never 1.1.3 or older** there.
+**Both apps are listed for the IHU 3.2 only.** With an IHU 3.1, do not install Homebrew for them: nobody has reported it working there, and owners report endless restarts with 1.1.3 or older.
+On an IHU 3.0, one owner reports that a newer version works; **never install 1.1.3 or older** there either.
+
+1. Install Homebrew on the unit, as [its README](https://github.com/aaayd/SPAppstore#install) says. Read its warnings first.
 2. In Homebrew: **Repositories**, **Add repository**, type `AYastrebov/sensus-apps`, **Add**.
-3. **Apps**, choose **Slint Showcase** or **Stopwatch**, **Install**. Both are listed for the IHU 3.2.
+3. **Apps**, choose **Slint Showcase** or **Stopwatch**, **Install**.
 
 What has been tried in a car, and what to do if a unit keeps restarting, is in the [README of sensus-apps](https://github.com/AYastrebov/sensus-apps#readme).
 
