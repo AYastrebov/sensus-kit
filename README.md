@@ -61,7 +61,7 @@ What has been tried in a car, and what to do if a unit keeps restarting, is in t
 | ![Blocked connection](images/showcase-blocked.png) | | |
 | **Car:** what it says when the unit lets nothing out | | |
 
-**Stopwatch**, 0.1.4-beta, in plain QML.
+**Stopwatch**, 0.1.5-beta, in plain QML.
 
 | ![Open tile](images/stopwatch-tile.png) | ![Full screen](images/stopwatch-full.png) |
 |---|---|
