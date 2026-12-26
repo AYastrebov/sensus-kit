@@ -1,0 +1,74 @@
+# sensus-slint
+
+Apps in Rust + Slint for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768x1024 portrait. Not Android. The packages for cars are in another repository,
+[`sensus-apps`](https://github.com/AYastrebov/sensus-apps): **a push here reaches no car, a push to its `main` does.**
+
+## Layout
+
+- `apps/slint-showcase`: the showcase, and the home of what all Rust apps share. `src/` and `ui/` are Rust and Slint, `host/` is the C++ Qt host, `app.conf` feeds the manifest.
+- `apps/stopwatch-tile`: a QML app. `qml/` is all of it; its `host/` is the showcase's without the drawing. **The smaller start for a new
+  app.** It takes `qt51.h`, `qt.imports` and `rt64.c` from `slint-showcase/host`, so a change there needs both apps' tests.
+- `apps/slint-showcase/ui/kit` and `src/shell.rs`: the components and the Slint side that every Rust app here shares. After a change there, or to `KIT.md` or
+  `sim/ihu_look.py`, run `skills/sensus-slint/scripts/kit-check.py`: every line must say PASS.
+- `sim/ihu_look.py`: uses an app by the names on its screen, prints the screen as text and lists its mistakes. Look at each screen you change with it.
+- `apps/slint-showcase/tests/run.py`: `USE` has scenes by name, `DRAWN` what only pixels tell, `TIMED` what must happen at a moment. A new scene must `expect` something: one that only taps proves nothing.
+- `skills/sensus-slint`: an agent skill for making and changing Rust + Slint apps here. Read its `SKILL.md` for such work;
+  `scripts/new-app.py` starts an app in `apps` and copies the host from `slint-showcase`, so after a change to that host, its
+  Makefile or the skill, make a trial app, run its tests (12 PASS lines) and delete it.
+- `third_party/bearssl`: BearSSL (MIT), for the showcase's Car page. Keep it unmodified.
+- `OpenIHU/sdk`: other people's code (x119/OpenIHU, MIT). Keep it unmodified.
+
+## Build and test
+
+Linux with clang, lld, llvm, make, rustup and uv; ImageMagick for icons. `rust-toolchain.toml` pins the nightly: newer ones may refuse the target's flags.
+
+```sh
+make -C OpenIHU/sdk libs            # once per clone
+make -C apps/slint-showcase test    # builds, then scripted runs; must end in "97 of 97 passed", in about 4 min; needs internet; ONLY=gps for a part
+make -C apps/stopwatch-tile test    # expect 6 PASS lines
+python3 tools/test.py               # after a change to tools, a Makefile, new-app.py or icons.py
+sim/ihu_cover.py apps/slint-showcase    # which lines no test runs, about 7 min
+make -C apps/slint-showcase run     # by hand in the simulator
+make -C apps/slint-showcase dist    # package zip in dist/; the stopwatch has it too
+```
+
+`make usb` needs a packer that is not in this repository.
+
+The simulator runs the real ARM program against stand-ins for Qt and the HMI. A pass says nothing about installing, starting from the
+launcher, or speed on a unit. So far Showcase 0.1.0 has run in one car, with an IHU 3.2. Say "simulator only" of
+any other version until somebody reports a run in a car, with the IHU version.
+
+## Rules that keep a unit working
+
+- Build for the Cortex-A9 of the IHU 3.0: it has no `sdiv`, `udiv` or `vfma`, and a program that uses them crashes there. The Makefile
+  sets the flags, `tools/ihu-a9-check.py` looks through the finished program; the tests run on both an A9 and an A15.
+- No background service (`ServiceProcessName`): the unit starts it at every boot, so a crash in it can restart the unit endlessly, as reported of Homebrew up to 1.1.3 on the IHU 3.0
+  and 3.1. `ihu-manifest.py` refuses one, and a second program in a package. Keep both checks.
+- `slint-showcase/host/guard.h` keeps an app that Homebrew starts with the car from failing at every boot. It runs before Qt and the HMI in `ihu_main`: put nothing in front of it. The test
+  `loop` (`sim/ihu_loop.py`) must pass in every app, and so must `trouble` (`sim/ihu_trouble.py`): no memory, no disk, no picture.
+- `PackageID` identifies an app: keep it for ever. Taken here: `0xB5` Slint Showcase, `0xB6` Stopwatch. A new app needs its own, from `0x50` to `0xFF`.
+- `IHU` in `app.conf` lists only versions with evidence. Now 3.2: other apps that start the same way run there.
+- Icons need a margin (62 of 84 pixels, 60 of 80, 126 of 176), or they cover the name in the car's menu. The top 179 pixels of the open
+  tile get no touches: the app draws its logo and title there.
+- Car data: the showcase has the position, the driving state, the unit's night setting and its language. Add others (car signals) only once a car has shown that the call works. Going online and the position: only when the user presses a button. A call of the unit that an app makes by itself after a start needs a mark on the disk during it, every time, as in `src/car.rs`: if it ends the app, the next start must leave it out. Never log a position, since testers pass their logs on. Say in the app's `README.md` which
+  hosts an app talks to and what it does to the firewall.
+- Imports must exist on the unit. `ihu-check.py` runs in the build and refuses compiler helpers and relocations the unit lacks; it only lists the other imports. **It cannot tell whether a name exists on a unit**, and the
+  simulator forgives a wrong Qt signature: compare a new line in `host/qt.imports` or `GetProcAddressW` with a unit's export list.
+- A program that fails a check is deleted by make. Keep `.DELETE_ON_ERROR:` and `ihu-a9-check.py` in every app's Makefile.
+- `host/qt51.h` declares Qt 5.1.0 by hand. Check any addition against the 5.1.0 source: a wrong virtual order crashes only on the unit.
+
+## Release
+
+The source must match each published package (GPL), so a release is a tag here and a package there. Ask the maintainer before either.
+
+1. Raise `Version` (a whole number; no update is offered without it) and `VersionName` in `app.conf`, and for the showcase `version` in `Cargo.toml`.
+2. `make test`, then commit, then `make dist` from the clean commit.
+3. Tag that commit `slint-showcase-<VersionName>` or `stopwatch-<VersionName>` and push it with the tag. Never move a tag that has a published package.
+4. Go on in `sensus-apps`: its `AGENTS.md` has the steps. New pictures for it: `make shots` in the showcase.
+
+A new app also needs its ID in the rules above and a row in `README.md`.
+
+## Licences
+
+The showcase is GPL-3.0-only, because it uses Slint under the GPL; its `host/` and the stopwatch are MIT, so keep GPL code out of them. SensusDoom (GPL-2.0) and SPAppstore (noncommercial) may be
+read for facts, but their code cannot be copied in. After changing dependencies, `licences.py` rewrites `THIRD-PARTY.md`.

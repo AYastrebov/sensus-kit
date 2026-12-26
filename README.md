@@ -1,0 +1,58 @@
+# sensus-slint
+
+Make apps for the centre display of Volvo Sensus head units (IHU: Windows CE 7, ARM, Qt 5.1), in **Rust with [Slint](https://slint.dev)**, on Linux, without Visual Studio.
+It is made so that a coding agent can build a good app with it, and works as well for people. Unofficial, and not affiliated with Volvo or SixtyFPS.
+
+> [!CAUTION]
+> Unofficial software can permanently damage a head unit. You use this at your own risk, without any warranty. Use the apps only while parked.
+
+**Only want to use the apps?** They are in **[sensus-apps](https://github.com/AYastrebov/sensus-apps)**, for Homebrew on the unit.
+
+| Open tile | Controls | Gauges | Themes |
+|---|---|---|---|
+| ![Open tile](https://github.com/AYastrebov/sensus-apps/raw/main/images/showcase-tile.png) | ![Controls](https://github.com/AYastrebov/sensus-apps/raw/main/images/showcase-controls.png) | ![Gauges](https://github.com/AYastrebov/sensus-apps/raw/main/images/showcase-gauges.png) | ![Theme](https://github.com/AYastrebov/sensus-apps/raw/main/images/showcase-theme-night.png) |
+
+The Slint Showcase in the PC simulator.
+
+**State:** beta. Showcase 0.1.0 ran in one car, with an IHU 3.2. Everything later has run in the simulator only, as far as we know.
+
+## What you get
+
+| | |
+|---|---|
+| `apps/slint-showcase` | **Slint Showcase**: every component, animations, themes, and tests of the internet connection, the position and the car's settings. New apps take their shared parts from here |
+| `apps/slint-showcase/ui/kit` | the component kit: cards, buttons, fields with an on-screen keyboard and number pad, dials, lists, tabs, themes |
+| `apps/slint-showcase/host` | the program that shows Slint's picture as a tile of the unit, in its own Qt. MIT, for any app |
+| `apps/stopwatch-tile` | **Stopwatch**: a small app in plain QML on the same host, without Rust. MIT |
+| `skills/sensus-slint` | the skill for coding agents, with [`KIT.md`](skills/sensus-slint/KIT.md) (each component with a working example), [`SLINT.md`](skills/sensus-slint/SLINT.md) (what Slint does differently here), and the script that starts an app |
+| `sim/` | the simulator: runs the real ARM program, uses it by the names on its screen, prints a screen as text, finds mistakes in it, and plays a unit that fails |
+| `tools/` | makes the manifest, and checks a program for the older processor of the IHU 3.0 |
+| `OpenIHU/sdk`, `third_party/bearssl` | the parts of the [OpenIHU SDK](https://github.com/x119/OpenIHU) and [BearSSL](https://www.bearssl.org) that the apps use. Both MIT, unmodified |
+
+## Make your own app
+
+You need Linux with clang, lld, llvm, make, rustup and [uv](https://docs.astral.sh/uv/), and ImageMagick for the icons.
+
+```sh
+git clone https://github.com/AYastrebov/sensus-slint && cd sensus-slint
+make -C OpenIHU/sdk libs
+skills/sensus-slint/scripts/new-app.py "Fuel Log" --id 0xB7 --author "Your name"
+make -C apps/fuel-log test                  # in the simulator
+sim/ihu_look.py apps/fuel-log full look     # the screen as text and picture, with the mistakes in it
+```
+
+That is a counter with an open tile, a full screen, a text field with the keyboard, saved values, icons, a way to do slow work on a second thread, and tests, also of failing starts, no memory and a
+full disk. Internet access is not in it; [the skill](skills/sensus-slint/SKILL.md) says how to add it from the showcase.
+
+Choose an ID from `0x50` to `0xFF` that no other app in the store has. To let an agent build the app, have it read `skills/sensus-slint/SKILL.md`, or link that folder into your agent's skills.
+
+To try the showcase: `make -C apps/slint-showcase run`, then F for full screen, T for the tile, and the mouse for your finger.
+
+## Publish it
+
+An app goes to people through a repository for Homebrew: see its [sample repository](https://github.com/aaayd/SPAppstore-SampleRepo). `make dist` makes the package and, for the GPL, a zip of its source.
+
+## Licences
+
+The showcase, its component kit and apps made from them are under the [GPL 3.0](LICENSE), because they use Slint under it. The host, `src/unit.rs` and the Stopwatch are MIT: files say so with
+`SPDX-License-Identifier: MIT`. For an app without the GPL, start from the Stopwatch. Other people's parts: [showcase](apps/slint-showcase/THIRD-PARTY.md), [Stopwatch](apps/stopwatch-tile/THIRD-PARTY.md).
