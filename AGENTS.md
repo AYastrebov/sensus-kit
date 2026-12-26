@@ -26,7 +26,7 @@ Linux with clang, lld, llvm, make, rustup and uv; ImageMagick for icons. `rust-t
 
 ```sh
 make -C OpenIHU/sdk libs            # once per clone
-make -C apps/slint-showcase test    # builds, then scripted runs; must end in "97 of 97 passed", in about 4 min; needs internet; ONLY=gps for a part
+make -C apps/slint-showcase test    # builds, then scripted runs; must end in "97 of 97 passed", in about 4 min; needs internet; ONLY=gps for a part, SHARD=1/4 for a quarter
 make -C apps/stopwatch-tile test    # expect 6 PASS lines
 python3 tools/test.py               # after a change to tools, a Makefile, new-app.py or icons.py
 sim/ihu_cover.py apps/slint-showcase    # which lines no test runs, about 7 min
@@ -39,6 +39,10 @@ make -C apps/slint-showcase dist    # package zip in dist/; the stopwatch has it
 The simulator runs the real ARM program against stand-ins for Qt and the HMI. A pass says nothing about installing, starting from the
 launcher, or speed on a unit. So far Showcase 0.1.0 has run in one car, with an IHU 3.2. Say "simulator only" of
 any other version until somebody reports a run in a car, with the IHU version.
+
+GitHub runs all of this for each push to `main` and each pull request (`.github/workflows/tests.yml`), in a Fedora 45 container, and prints the SHA-256 of the programs it built.
+The `online` job uses real sites, which do not always answer: read its log before you call it a fault. Failed jobs keep their logs and pictures as a download for a week.
+A test must not depend on how fast the computer is: wait for what is on the screen or in the log, or take several pictures, and leave a run some seconds after the last thing it checks.
 
 ## Rules that keep a unit working
 

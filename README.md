@@ -69,6 +69,8 @@ All from the PC simulator; the speed on the About page is the PC's.
 ## Make your own app
 
 You need Linux with clang, lld, llvm, make, rustup and [uv](https://docs.astral.sh/uv/), and ImageMagick for the icons.
+The tests use Python 3.13: `uv python install 3.13`, if your uv does not load it by itself, as Fedora's.
+The simulator needs OpenGL ES 2 (`libGLESv2.so.2`) and a display. On a computer without one put `xvfb-run -a -s "-screen 0 1024x1200x24"` before a command.
 
 ```sh
 git clone https://github.com/AYastrebov/sensus-slint && cd sensus-slint

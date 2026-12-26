@@ -55,8 +55,8 @@ build/entry.o: $(IHU_SDK)/crt/entry.s | build
 build: ; mkdir -p build
 $(QT)/libihu_qt.a: host/qt.imports | build
 	python3 $(IHU_SDK)/tools/ihu-cxximports.py $< --lib $(QT) --tmp build/imports
-$(RUST): rustflags.py $(wildcard src/*.rs icons/icon.svg) $(wildcard ui/*.slint ui/icons/*.svg ui/kit/*.slint ui/kit/icons/*.svg) Cargo.toml Cargo.lock build.rs armv7-ihu-ce7.json .cargo/config.toml
-	CARGO_ENCODED_RUSTFLAGS="$$(python3 rustflags.py)" cargo build --release
+$(RUST): rustflags.py ui/fonts/none.conf $(wildcard src/*.rs icons/icon.svg) $(wildcard ui/*.slint ui/icons/*.svg ui/kit/*.slint ui/kit/icons/*.svg) Cargo.toml Cargo.lock build.rs armv7-ihu-ce7.json .cargo/config.toml
+	FONTCONFIG_FILE="$(CURDIR)/ui/fonts/none.conf" CARGO_ENCODED_RUSTFLAGS="$$(python3 rustflags.py)" cargo build --release
 $(EXE): $(OBJ) $(RUST) $(QT)/libihu_qt.a $(TLS)
 	$(LD) /machine:arm /filealign:0x1000 /subsystem:windows /entry:ihu_arm_entry /nodefaultlib /base:0x10000 /Brepro \
 	  /merge:.rdata=.data /out:$@ $(OBJ) $(RUST) $(TLS) $(QT)/libihu_qt.a $(QT)/Qt5Core.lib $(QT)/Qt5Gui.lib $(QT)/Qt5Quick.lib \

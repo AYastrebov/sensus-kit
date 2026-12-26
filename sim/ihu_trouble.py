@@ -17,9 +17,9 @@ SIM = Path(__file__).resolve().parent / 'ihu-tile-sim.py'
 JOBS = {
     'disk': ('--fail disk --uptime 80 --state 0.3,3 --state 1,4 --state 2,2 --exit-after 3', 0, ['[host] running', 'state 4', 'hidden'], []),
     'paint': ('--fail paint --state 0.3,3 --exit-after 4', 0, ['showing the window again', 'first frame'], []),
-    'signal': ('--fail signal --state 0.3,3 --exit-after 2', 0, ['NOT connected: 2frameSwapped()', '[host] running'], []),
-    'message': ('--fail message --exit-after 2', 0, ['[qt 1] something of Qt'], []),
-    'no-qml': ('--state 0.3,3 --exit-after 2', 0, ['main.qml did not load', '[host] running'], []),
+    'signal': ('--fail signal --state 0.3,3 --exit-after 4', 0, ['NOT connected: 2frameSwapped()', '[host] running'], []),
+    'message': ('--fail message --exit-after 4', 0, ['[qt 1] something of Qt'], []),
+    'no-qml': ('--state 0.3,3 --exit-after 4', 0, ['main.qml did not load', '[host] running'], []),
 }
 MEMORY = ('--fail memory --state 0.3,3 --state 2.5,4 --exit-after 8', 3, ['[ui] out of memory, or failed twice'], ['--exit-after reached'])
 

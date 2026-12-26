@@ -2,6 +2,7 @@
 """Runs the built package in sim/ihu-tile-sim.py, several scenes at a time, app/qml/main.qml in the PC's Qt, and the logic by itself on the PC.
 
   run.py package-folder/ output-folder/ [NAME ...]      NAME: only the tests whose name starts so, such as car
+  SHARD=2/4 run.py ...                                  the second quarter of all but the "online" ones, for several computers (.github/workflows)
 
 USE has what a person does, by the names on the screen (sim/ihu_look.py has the steps), and every `look` in it is checked for mistakes. DRAWN has
 what only the pixels tell, TIMED what must happen at a certain moment. Put a new test into the first of them that can hold it.
@@ -209,7 +210,8 @@ def check_dial(d):
     im, light = picture(d / 'z.png'), lambda c: min(c) > 150 and max(c) - min(c) < 25
     bad = ['the number in the dial is too small'] * (sum(any(light(im.getpixel((x, y))) for x in range(130, 290)) for y in range(200, 360)) < 45)
     bars = (410, 60, 740, 480)
-    return bad + ['the bars jump'] * (alike(d / 'b.png', d / 'c.png', *bars) or alike(d / 'a.png', d / 'b.png', *bars))
+    between = [f for f in d.glob('b?.png') if not alike(d / 'a.png', f, *bars) and not alike(f, d / 'c.png', *bars)]      # when it starts depends on the computer
+    return bad + ['the bars jump'] * (not between)
 
 
 def check_idle(d):
@@ -221,15 +223,15 @@ def check_idle(d):
 # name -> simulator arguments, texts that must be in its output, check of the folder
 DRAWN = {
     'drawn in its place': ('--state 0.3,3 --shot 1.5,a.png --state 2,4 --shot 3.5,b.png --state 4,3 --state 5,2 --state 6,3 --shot 7,c.png --exit-after 7.5', ['hidden'], check_place),
-    'title in the banner': ('--shot 1.5,a.png --exit-after 2', [], check_title),
+    'title in the banner': ('--shot 1.5,a.png --exit-after 4', [], check_title),
     # also when another page or the open tile was shown in between
     'settings stay': (FULL + '--shot 0.9,z.png --tap 1,150,180 --tap 1.5,520,690 --drag 2,280,325,420,325 --shot 3.5,a.png ' + tab(4, 'motion') + '--state 5,3 --state 6,4 ' + tab(7, 'controls') + '--shot 8.5,b.png --exit-after 9', [], check_kept),
     'dark and light': (FULL + '--shot 1.5,a.png --tap 3,85,560 --shot 4,b.png --exit-after 4.5', [], check_colours),
     'curves stay in their lanes': (FULL + tab(1, 'motion') + '--tap 2,380,480 --shot 2.2,a.png --shot 2.3,b.png --tap 4,380,480 --shot 4.2,c.png --shot 4.3,d.png --tap 6,135,670 --shot 7,e.png --tap 7.3,135,670 --shot 7.45,f.png --exit-after 8', [], check_curves),
-    'dial and bars': (FULL + tab(1, 'gauges') + '--shot 1.8,z.png --tap 2,620,725 --shot 3.5,a.png --tap 4,130,725 --shot 4.15,b.png --shot 6,c.png --exit-after 6.5', [], check_dial),
+    'dial and bars': (FULL + tab(1, 'gauges') + '--shot 1.8,z.png --tap 2,620,725 --shot 3.5,a.png --tap 4,130,725 ' + ''.join(f'--shot {4.1 + n / 10:.1f},b{n}.png ' for n in range(7)) + '--shot 6,c.png --exit-after 6.5', [], check_dial),
     'the tile rests': ('--state 0.3,3 --exit-after 11', [], check_idle),
-    'no hmi': ('--without iviextension.dll --shot 1.5,a.png --exit-after 2', ['IVIExtension.dll: error', 'state 4', 'first frame'], None),
-    'no gles': ('--without libglesv2.dll --exit-after 1.5', ['libGLESv2.dll: error'], None),
+    'no hmi': ('--without iviextension.dll --shot 1.5,a.png --exit-after 4', ['IVIExtension.dll: error', 'state 4', 'first frame'], None),
+    'no gles': ('--without libglesv2.dll --exit-after 4', ['libGLESv2.dll: error'], None),
 }
 
 
@@ -285,7 +287,7 @@ def damaged():
     looks = {'none': {}, 'empty': b'', 'out of range': b'9 9 9', 'no such colour': b'1 6 0', 'negative': b'0 -1 0', 'too short': b'1 2', 'no text': b'\xff\xfe\x00' * 40, 'too great': b'99999999999 0 0'}
     def one(name):
         d = folder(f'damaged look: {name}', {'look.a': record(1, looks[name])} if name != 'none' else {})
-        return d, simulate(d, FULL + '--shot 1.5,a.png --exit-after 2')[1]
+        return d, simulate(d, FULL + '--shot 1.5,a.png --exit-after 4')[1]
     with ThreadPoolExecutor(3) as pool: got = dict(zip(looks, pool.map(one, looks)))
     top = (10, 56, 758, 300)
     return [f'{n}: {b}' for n, g in got.items() for b in g[1]] or [f'{n}: it changed the look' for n, g in got.items() if not alike(g[0] / 'a.png', got['none'][0] / 'a.png', *top)]
@@ -305,7 +307,7 @@ CAR = {      # simulator arguments, seconds, texts in the log, texts not in it
     'rule for one program does not count': (GO + '--net wide', 24, [*both('Works'), 'open for all'], []),
     'the lookup needs the rule for all': (GO + '--net names', 24, [*both('Works'), 'open for all'], []),
     'one address refused, one dead': (GO + '--net half', 24, [*both('Works'), 'open for all'], []),
-    'slow lookup': (GO + '--net slow', 46, both('No connection: the address lookup got no answer in 10 s'), []),
+    'slow lookup': (GO + '--net slow', 55, both('No connection: the address lookup got no answer in 10 s'), []),
     'cut off': (GO + '--net cut', 24, ['raw.githubusercontent.com: The download was cut off'], ['raw.githubusercontent.com: Works']),
     'no sockets': (GO + '--without ws2.dll --without fwpuclnt.dll --without qtvictoriaif.dll', 4, both('The unit has no sockets'), ['Works']),
     'no random numbers': (GO + '--fail random', 24, both('The unit gives no random numbers'), ['Works']),
@@ -346,15 +348,15 @@ def late_stick():
     d = folder('late stick')
     (d / 'root/UH1').rmdir()
     p = subprocess.Popen([str(SIM), str(pkg / 'showcase.exe'), '--root', str(d / 'root'), '--state', '0.3,3', '--state', '13,2', '--exit-after', '35'], stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
-    f, seen = d / 'root/UH1/SlintShowcase.log', []
+    f, seen, last = d / 'root/UH1/SlintShowcase.log', [], 0
     time.sleep(4); (d / 'root/UH1').mkdir()
     while p.poll() is None:
         t = f.stat().st_mtime_ns if f.exists() else 0
-        if t and t not in seen: seen.append(t)
+        if t and t != last: last = t; time.sleep(0.2); seen.append(f.read_bytes())
         time.sleep(0.05)
     whole = lambda x: (d / 'root' / DATA / 'view.log').read_bytes().startswith(x) and b'hidden' in x
     bad = ['the stick has no log, or not the last of it'] * (not f.exists() or not whole(f.read_bytes()))
-    return bad + [f'the log was written {len(seen)} times'] * (len(seen) != 2)
+    return bad + ['the log was written again with nothing new in it'] * any(a == b for a, b in zip(seen, seen[1:])) + [f'the log was written {len(seen)} times'] * (len(seen) > 3)
 
 
 def letters():
@@ -422,12 +424,16 @@ def tried(f):
     try: return f()
     except Exception as e: return [f'the test itself failed: {type(e).__name__}: {e}']
 results = {}
+part, parts = (int(n) for n in os.environ.get('SHARD', '1/1').split('/'))
+if parts > 1 and only: sys.exit('SHARD or names, not both')
+mine = {j for i, j in enumerate([*JOBS, 'qml', 'letters']) if i % parts == part - 1}
+CORES = os.cpu_count() or 4
 # TIMED counts on moments, so not much runs beside it; and the sites get few connections at once
 for some, n in (([j for j in JOBS if j not in TIMED], 6), (list(TIMED), 3), ([f'online: {n}' for n in CAR], 4)):
-    some = [j for j in some if not only or j.startswith(only)]
-    with ThreadPoolExecutor(n) as pool: results |= zip(some, pool.map(lambda j: tried(JOBS[j] if j in JOBS else lambda: online(j[8:])), some))
-if not only or 'qml'.startswith(only): results['qml'] = tried(qml)
-if not only or 'letters'.startswith(only): results['letters'] = tried(letters)
+    some = [j for j in some if (not only or j.startswith(only)) and (parts == 1 or j in mine)]
+    with ThreadPoolExecutor(min(n, CORES)) as pool: results |= zip(some, pool.map(lambda j: tried(JOBS[j] if j in JOBS else lambda: online(j[8:])), some))
+if (not only or 'qml'.startswith(only)) and 'qml' in mine: results['qml'] = tried(qml)
+if (not only or 'letters'.startswith(only)) and 'letters' in mine: results['letters'] = tried(letters)
 for name, bad in results.items():
     print('PASS' if not bad else 'FAIL', name, *bad, sep='  ')
 print(f'{sum(not b for b in results.values())} of {len(results)} passed')
