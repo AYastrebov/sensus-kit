@@ -34,7 +34,7 @@ make -C apps/dim-test -j5 test      # expect 24 PASS lines, about 35 s
 python3 tools/test.py               # after a change to tools, a Makefile, new-app.py or icons.py
 sim/ihu_cover.py apps/slint-showcase    # which lines no test runs, about 7 min
 make -C apps/slint-showcase run     # by hand in the simulator
-make -C apps/slint-showcase dist    # package zip in dist/; the stopwatch has it too
+make -C apps/slint-showcase dist    # package zip in dist/; the other apps have it too
 ```
 
 `make usb` needs a packer that is not in this repository.
@@ -58,7 +58,7 @@ A test must not depend on how fast the computer is: wait for what is on the scre
   `loop` (`sim/ihu_loop.py`) must pass in every app, and so must `trouble` (`sim/ihu_trouble.py`): no memory, no disk, no picture.
 - Logs follow the convention of aaayd's apps ([`docs/logging.md`](https://github.com/aaayd/SPAppstore/blob/main/docs/logging.md)): `\HDD3\homebrew\logs\<App>\view.log`, ten runs, the `====` line. `slint-showcase/host/log.c`
   does it, written anew: do not copy their `applog.h`, its licence does not fit our MIT host. The test `logs` (`sim/ihu_logs.py`) must pass in every app. Other apps can read these files and send them on: nothing private in a log.
-- `slint-showcase/host/crash.c` writes `[crash]` lines when the program fails, the stopwatch takes it too. `showcase.exe+1fe2` there is address `10000 + 1fe2` in `build/showcase.map` of the same source (the tag). A `[crash]` line need not be the end: the unit's own code may mend its errors.
+- `slint-showcase/host/crash.c` writes `[crash]` lines when the program fails, the other apps take it too. `showcase.exe+1fe2` there is address `10000 + 1fe2` in `build/showcase.map` of the same source (the tag). A `[crash]` line need not be the end: the unit's own code may mend its errors.
 - `PackageID` identifies an app: keep it for ever. Taken here: `0xB5` Slint Showcase, `0xB6` Stopwatch, `0xB9` DIM Test. A new app needs its own, from `0x50` to `0xFF`.
 - `IHU` in `app.conf` lists only versions with evidence. Now 3.2: other apps that start the same way run there.
 - Icons need a margin (62 of 84 pixels, 60 of 80, 126 of 176), or they cover the name in the car's menu. The top 179 pixels of the open
