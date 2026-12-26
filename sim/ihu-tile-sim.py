@@ -16,6 +16,7 @@ the two take turns, a few milliseconds each. Qt, OpenGL and the HMI may be calle
       one after the other, by the names on the screen; ihu_look.py is the comfortable way to this and explains the steps
   ihu-tile-sim.py app.exe --tap 2,380,600 --drag 4,384,800,384,400 --state 6,2 --shot 3,a.png --exit-after 8
 """
+import fnmatch
 import importlib.util
 import json
 import os
@@ -26,6 +27,7 @@ import struct
 import sys
 import threading
 import time
+import types
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
@@ -58,6 +60,7 @@ class TileSim(S.Sim):
         self.holds = sorted(o.hold)
         self.mods, self.down = {}, False
         self.beat, self.turning, self.nights, self.wide = 0, False, 0, False
+        self.texts = {}
         self.asked, self.permits, self.hosts, self.socks, self.wsa, self.fixes = None, set(), {}, {}, 0, None
         self.telling = []
         self.turn, self.cpus, self.gui = threading.RLock(), [], threading.get_ident()
@@ -223,6 +226,7 @@ class TileSim(S.Sim):
         if dll in UNIT: return getattr(self, 'n_' + name, None)
         if dll in QT or dll in (IVI, FRAMEWORK, SETTINGS):
             short = name.split('@@')[0].lstrip('?') if not name.startswith('??') else name[2:].split('@@')[0]
+            if name == '??0QVariant@@QAA@ABVQString@@@Z': return self.text_variant
             return getattr(self, 'q_' + short.replace('@', '_'), None)
         return super().find(dll, name)
 
@@ -253,20 +257,59 @@ class TileSim(S.Sim):
             return 0
         return self.stub(dll, fn)
 
-    def FindFirstFileW(self, pattern, fd, *_):
-        p = self.wstr(pattern)
-        if not p.startswith('\\') or '\\' in p[1:]:
-            raise S.SimError(f'FindFirstFileW({p})')
-        self.found = sorted(self.root.glob(p[1:]))
-        return self.handle(None) if self.FindNextFileW(0, fd) else S.INVALID
-
-    def FindNextFileW(self, h, fd, *_):
-        if not self.found:
-            return 0
-        self.wr(fd + 40, (self.found.pop(0).name + '\0').encode('utf-16-le'))
+    # ---- folders and files, as CE has them: no "." and "..", names in the disk's own order ----
+    def no(self, error): self.last_error = error; return 0
+    def put_found(self, fd, p):
+        """WIN32_FIND_DATAW of CE: it has an object number and no short name"""
+        st = p.stat()
+        when = struct.pack('<Q', int(st.st_mtime * 10**7) + 116444736 * 10**9)
+        marks = (0x10 if p.is_dir() else 0x20) | (0 if st.st_mode & 0o200 else 1) | 2 * p.name.startswith('.')
+        size = 0 if p.is_dir() else st.st_size
+        self.wr(fd, struct.pack('<I', marks) + when * 3 + struct.pack('<3I', size >> 32, size & S.U32, 0) + (p.name + '\0').encode('utf-16-le', 'surrogateescape'))
         return 1
 
-    def FindClose(self, *_): return 1
+    def FindFirstFileW(self, pattern, fd, *_):
+        p = self.wstr(pattern)
+        if not p.startswith('\\') or len(p) > 259: raise S.SimError(f'FindFirstFileW({p})')
+        name, up = p.rsplit('\\', 1)[1], self.path(pattern).parent
+        if not up.is_dir(): self.last_error = 3; return S.INVALID
+        found = sorted(f for f in up.iterdir() if fnmatch.fnmatch(f.name.lower(), name.lower().replace('[', '[[]')))
+        if not found: self.last_error = 18 if '*' in name else 2; return S.INVALID
+        self.put_found(fd, found.pop(0))
+        found = types.SimpleNamespace(left=found, close=lambda: None)
+        return self.handle(found)
+
+    def FindNextFileW(self, h, fd, *_):
+        left = self.handles[h].left
+        while left:
+            f = left.pop(0)
+            if f.exists(): return self.put_found(fd, f)
+        return self.no(18)
+
+    def FindClose(self, h, *_): return self.CloseHandle(h)
+    def RemoveDirectoryW(self, name, *_):
+        p = self.path(name)
+        if p.is_dir() and not p.stat().st_mode & 0o200: return self.no(5)
+        try: p.rmdir(); return 1
+        except OSError as e: return self.no({39: 145, 2: 2}.get(e.errno, 5))
+    def CreateDirectoryW(self, name, *_):
+        p = self.path(name)
+        if 'disk' in self.o.fail: return self.no(112)
+        return super().CreateDirectoryW(name) or self.no(183 if p.exists() else 3)
+    def DeleteFileW(self, name, *_):
+        p = self.path(name)
+        if p.exists() and not p.stat().st_mode & 0o200: return self.no(5)
+        return super().DeleteFileW(name) or self.no(2)
+    def SetFileAttributesW(self, name, marks, *_): p = self.path(name); p.chmod((0o444 if marks & 1 else 0o644) | 0o111 * p.is_dir()); return 1
+    def GetDiskFreeSpaceExW(self, name, free, size, all_free, *_):
+        if not self.path(name).is_dir(): return self.no(3)
+        n = self.o.free << 20
+        for at, v in ((free, n), (size, 16 << 30), (all_free, n)): self.wr(at, struct.pack('<Q', v))
+        return 1
+    def SetFileTime(self, h, made, used, written, *_):
+        t = (struct.unpack('<Q', self.rd(written, 8))[0] - 116444736 * 10**9) / 10**7
+        os.utime(self.handles[h].fileno(), (t, t)); return 1
+    def FileTimeToLocalFileTime(self, a, b, *_): self.wr(b, self.rd(a, 8)); return 1
     def TerminateProcess(self, h, code, *_): raise S.GuestExit(code)
 
     # ---- the unit's network: WS2.dll, its firewall and the framework that opens it. Behind it is the PC's internet ----
@@ -484,11 +527,13 @@ class TileSim(S.Sim):
     def q_1QUrl(self, *_): return 0
     def q_0QObject(self, o, *_): return o
     def q_1QObject(self, *_): return 0
-    def q_0QVariant(self, v, n, *_): self.w32(v, n); return v
+    def q_0QVariant(self, v, n, *_): self.w32(v, n); self.texts.pop(v, None); return v
+    def text_variant(self, v, s, *_): self.texts[v] = self.string(s); return v
     def q_1QVariant(self, *_): return 0
     def q_1Connection_QMetaObject(self, *_): return 0
 
     def q_setProperty_QObject(self, o, name, v, *_):
+        if v in self.texts: print(f'sim: main.qml gets {self.cstr(name).decode()} {self.texts[v]}', flush=True); return 1
         name, v = self.cstr(name).decode(), self.r32(v)
         self.props[name] = v
         if name.startswith('back'): print(f'sim: main.qml gets {name} {v}')          # what the stopwatch had kept
@@ -513,7 +558,7 @@ class TileSim(S.Sim):
         out = {}
         for m in range(u(4)):
             nm, argc, par, _, flags = (u(u(5) + 5 * m + k) for k in range(5))
-            out[f'{text(nm)}({",".join({2: "int"}[u(par + 1 + k)] for k in range(argc))})'] = m
+            out[f'{text(nm)}({",".join({2: "int", 10: "QString"}[u(par + 1 + k)] for k in range(argc))})'] = m
         return out, call
 
     def find_meta(self, fn):
@@ -530,7 +575,7 @@ class TileSim(S.Sim):
         """what main.qml itself declares: `signal name(int a, int b)`"""
         f = Path(self.o.exe).parent / 'qml/main.qml'
         found = re.findall(r'^\s*signal (\w+)\(([^)]*)\)', f.read_text(encoding='utf-8'), re.M) if f.exists() else []
-        return {f"2{n}({','.join(a.split()[0] for a in args.split(',') if a.strip())})" for n, args in found}
+        return {f"2{n}({','.join({'string': 'QString'}.get(a.split()[0], a.split()[0]) for a in args.split(',') if a.strip())})" for n, args in found}
 
     def q_connect_QObject(self, ret, sender, signal, recv, slot, how, *_):
         sig, sl = self.cstr(signal).decode(), self.cstr(slot).decode()
@@ -623,6 +668,7 @@ class TileSim(S.Sim):
         recv, call, slot = self.links[signal]
         a = self.alloc(4 + 8 * len(ints) + 4)
         for i, v in enumerate(ints):
+            if isinstance(v, str): s = self.alloc(4); self.new_string(s, v); self.w32(a + 4 + 4 * i, s); continue
             self.w32(a + 4 + 4 * i, a + 4 + 4 * len(ints) + 4 * i)
             self.w32(a + 4 + 4 * len(ints) + 4 * i, v)
         self.todo.append((call, recv, 0, slot, a))
@@ -690,9 +736,15 @@ class TileSim(S.Sim):
             while self.o.crash and self.o.crash[0][0] <= t: self.crash(self.o.crash.pop(0)[1])
             if self.script and t >= self.wake: self.wake = t + next(self.script)
             while self.states and self.states[0][0] <= t: self.set_state(int(self.states.pop(0)[1]))
-            while self.signals and self.signals[0][0] <= t: 
+            if self.o.live and self.root_item and select.select([0], [], [], 0)[0]:
+                more = os.read(0, 65536)
+                self.heard += more
+                if not more: self.o.live = None                       # nobody is there any more
+                *whole, self.heard = self.heard.split(b'\n')
+                for ln in whole: self.emit(self.o.live, json.loads(ln))
+            while self.signals and self.signals[0][0] <= t:
                 _, name, *ints = self.signals.pop(0)
-                self.emit(name, *(self.GetTickCount() if i == 'now' else int(i) for i in ints))
+                self.emit(name, *(self.GetTickCount() if i == 'now' else int(i) if re.fullmatch(r'-?\d+', i) else i.replace('|', '\n') for i in ints))
             while self.drags and self.drags[0][0] <= t:
                 _, x0, y0, x1, y1 = self.drags.pop(0)
                 self.touch(1, x0, y0)
@@ -737,7 +789,7 @@ class TileSim(S.Sim):
                 continue
             self.pump(0.002)
 
-    later, shows, tell = [], 0, 0
+    later, shows, tell, heard, root_item = [], 0, 0, b'', 0
     # ---- --step: what a person would do, by the names on the screen (src/shell.rs of the app tells them) ----
     def OutputDebugStringW(self, s, *a):
         if self.wstr(s).startswith('[see]'):
@@ -960,7 +1012,10 @@ def main():
     ap.add_argument('--shot', action='append', default=[], type=lambda s: (float(s.split(',', 1)[0]), s.split(',', 1)[1]), metavar='T,FILE.png')
     ap.add_argument('--step', action='append', default=[], help='see ihu_look.py; not together with --state')
     ap.add_argument('--out', help='the folder for what the step `look NAME` writes: NAME.png and NAME.json')
-    ap.add_argument('--signal', action='append', default=[], type=lambda s: (float(s.split(',')[0]), *s.split(',')[1:]), metavar='T,NAME[,INT...]', help="a signal from main.qml; `now` is the unit's clock")
+    ap.add_argument('--signal', action='append', default=[], type=lambda s: (float(s.split(',')[0]), *s.split(',')[1:]), metavar='T,NAME[,VALUE...]',
+                    help="a signal from main.qml with numbers or texts; `now` is the unit's clock, | in a text a new line")
+    ap.add_argument('--live', metavar='NAME', help='each line of the standard input is a text, in JSON, which main.qml sends with the signal NAME')
+    ap.add_argument('--free', type=int, default=8000, metavar='MB', help='what every volume says is free')
     ap.add_argument('--without', action='append', default=[], metavar='DLL', help='a DLL that cannot be loaded')
     ap.add_argument('--net', choices=('unit', 'blocked', 'offline', 'wrong', 'silent', 'wide', 'names', 'half', 'slow', 'cut'), default='unit',
                     help='unit: connections pass once the app has asked as the unit wants it. blocked: never. offline: no names. wrong: another server answers. silent: nothing comes back. '

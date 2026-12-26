@@ -59,6 +59,7 @@ An app on the unit's home screen is a Qt program that talks to the unit's own us
 - **The unit's troubles.** Options play a blocked network, a full disk, no memory, a crash, a position, or a car that drives.
 
 **QML is not loaded.** An app in QML, such as the Stopwatch, shows an empty window here; `--signal` plays what its page would tell the program. Its tests show the pages in the PC's Qt 6 instead, which is newer than the unit's 5.1.
+The two can be joined: with `--live NAME` each line of the standard input is a text, in JSON, that arrives as the page's signal NAME, and what the program tells the page is printed as `main.qml gets ...`. `apps/files/tests/run.py` does so.
 
 ```sh
 make -C apps/slint-showcase         # builds the program

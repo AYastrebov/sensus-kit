@@ -1,4 +1,4 @@
-# Builds both apps and runs their tests in the simulator, and does what the README says to a newcomer. It needs no secrets and publishes nothing.
+# Builds the apps and runs their tests in the simulator, and does what the README says to a newcomer. It needs no secrets and publishes nothing.
 # A pass says nothing about a car.
 name: Tests
 on:
@@ -26,6 +26,7 @@ jobs:
       - run: make -C OpenIHU/sdk libs
       - run: make -C apps/slint-showcase
       - run: xvfb-run -a -s '-screen 0 1024x1200x24' make -C apps/stopwatch-tile test
+      - run: xvfb-run -a -s '-screen 0 1024x1200x24' make -C apps/files test
       - run: python3 tools/test.py
       - name: The programs
         run: |

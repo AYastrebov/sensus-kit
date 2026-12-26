@@ -25,7 +25,7 @@ On an IHU 3.0, one owner reports that a newer version works; **never install 1.1
 
 1. Install Homebrew on the unit, as [its README](https://github.com/aaayd/SPAppstore#install) says. Read its warnings first.
 2. In Homebrew: **Repositories**, **Add repository**, type `AYastrebov/sensus-apps`, **Add**.
-3. **Apps**, choose **Slint Showcase** or **Stopwatch**, **Install**. **DIM Test** is on the repository's `beta` branch only: the **Branch** button under it.
+3. **Apps**, choose **Slint Showcase** or **Stopwatch**, **Install**. **Files** and **DIM Test** are on the repository's `beta` branch only: the **Branch** button under it.
 
 What has been tried in a car, and what to do if a unit keeps restarting, is in the [README of sensus-apps](https://github.com/AYastrebov/sensus-apps#readme).
 
@@ -38,6 +38,7 @@ What has been tried in a car, and what to do if a unit keeps restarting, is in t
 | `apps/slint-showcase/host` | the program that shows Slint's picture as a tile of the unit, in its own Qt. MIT, for any app |
 | `apps/stopwatch-tile` | **Stopwatch**: a small app in plain QML on the same host, without Rust. MIT |
 | `apps/dim-test` | **[DIM Test](apps/dim-test/README.md)**: tries to draw on the 12.3-inch driver display. Not yet tried in a car. QML and C++ on the same host. MIT |
+| `apps/files` | **[Files](apps/files/README.md)**: a file manager for USB sticks and the unit's folders. Not yet tried in a car. QML with a Rust side on the same host. MIT |
 | `skills/sensus-slint` | the skill for coding agents, with [`KIT.md`](skills/sensus-slint/KIT.md) (each component with a working example), [`SLINT.md`](skills/sensus-slint/SLINT.md) (what Slint does differently here), and the script that starts an app |
 | `sim/` | **[the simulators](sim/README.md)**, with how they work. They run the real ARM program, use it by the names on its screen, print a screen as text, find mistakes in it, and play a unit that fails. `ihu-aa-sim.py` there runs aaayd's [Android Auto+](https://github.com/aaayd/SensusAndroidAutoPlus) from a clone of it |
 | `tools/` | makes the manifest, and checks a program for the older processor of the IHU 3.0 |
@@ -67,6 +68,15 @@ What has been tried in a car, and what to do if a unit keeps restarting, is in t
 | ![Open tile](images/stopwatch-tile.png) | ![Full screen](images/stopwatch-full.png) |
 |---|---|
 | The open tile, running | Full screen, with all laps |
+
+**[Files](apps/files/README.md)**, 0.1.0-beta, in QML with a Rust side.
+
+| | | |
+|---|---|---|
+| ![Places](images/files-places.png) | ![A USB stick](images/files-stick.png) | ![Chosen files](images/files-chosen.png) |
+| **Places:** USB sticks and the unit's folders | **A USB stick** with folders and files | **Chosen** files, to copy, move or delete |
+| ![A picture](images/files-picture.png) | ![Copying](images/files-copy.png) | ![Open tile](images/files-tile.png) |
+| **A picture** from the stick | **Copying** to the unit | The open tile |
 
 All from the PC simulator; the speed on the About page is the PC's.
 
@@ -101,5 +111,5 @@ People install apps with [Homebrew](https://github.com/aaayd/SPAppstore), from a
 
 ## Licences
 
-The showcase, its component kit and apps made from them are under the [GPL 3.0](LICENSE), because they use Slint under it. The host, `src/unit.rs`, the Stopwatch and DIM Test are MIT: files say so with
-`SPDX-License-Identifier: MIT`. Everything of ours without such a mark, also the simulator and the tools, is under the GPL. For an app without the GPL, start from the Stopwatch. Other people's parts: [showcase](apps/slint-showcase/THIRD-PARTY.md), [Stopwatch](apps/stopwatch-tile/THIRD-PARTY.md), [DIM Test](apps/dim-test/THIRD-PARTY.md).
+The showcase, its component kit and apps made from them are under the [GPL 3.0](LICENSE), because they use Slint under it. The host, `src/unit.rs`, the Stopwatch, Files and DIM Test are MIT: files say so with
+`SPDX-License-Identifier: MIT`. Everything of ours without such a mark, also the simulator and the tools, is under the GPL. For an app without the GPL, start from the Stopwatch. Other people's parts: [showcase](apps/slint-showcase/THIRD-PARTY.md), [Stopwatch](apps/stopwatch-tile/THIRD-PARTY.md), [Files](apps/files/THIRD-PARTY.md), [DIM Test](apps/dim-test/THIRD-PARTY.md).
