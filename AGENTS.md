@@ -39,7 +39,7 @@ make -C apps/slint-showcase test    # builds, then scripted runs; must end in "1
 make -C apps/stopwatch-tile test    # expect 8 PASS lines
 make -C apps/dim-test -j5 test      # expect 24 PASS lines, about 35 s
 make -C apps/files test             # expect 12 PASS lines, about a minute
-make -C apps/nes test               # expect 41 PASS lines, about a minute
+make -C apps/nes test               # expect 42 PASS lines, about a minute
 python3 tools/test.py               # after a change to tools, a Makefile, new-app.py or icons.py
 sim/ihu_cover.py apps/slint-showcase    # which lines no test runs, about 7 min
 make -C apps/slint-showcase run     # by hand in the simulator

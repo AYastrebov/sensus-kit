@@ -544,6 +544,7 @@ class TileSim(S.Sim):
             self.last_error = 112
             if put: self.w32(put, 0)
             return 0
+        if f'{os.sep}UH' in str(getattr(f, 'name', '')): self.to_sticks = getattr(self, 'to_sticks', 0) + n
         return super().WriteFile(h, buf, n, put)
     def q_fromLocalFile_QUrl(self, ret, s, *_): self.new_string(ret, self.string(s)); return ret
     def q_1QUrl(self, *_): return 0
@@ -1031,6 +1032,7 @@ class TileSim(S.Sim):
     def run(self):
         with self.turn: rc = super().run()
         print(f'sim: {self.frames} frames, {len(self.problems)} problems')
+        if getattr(self, 'to_sticks', 0): print(f'sim: {self.to_sticks} bytes written to sticks')
         return rc or int(bool(self.problems))
 
 

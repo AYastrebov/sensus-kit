@@ -6,7 +6,8 @@
  *   \HDD3\homebrew\logs\<App>\view.1.log    the one before, and so on to view.9.log
  *
  * If that folder cannot be used, the same files are in the app's own data folder. Without a disk there is no log, and the app goes on.
- * There is no console in a car: a USB stick, which the unit shows as a folder \UH<number>, gets a copy of the last two files. */
+ * There is no console in a car: a USB stick, which the unit shows as a folder \UH<number>, gets a copy of the last two files, and from then on what
+ * is new in this run's. */
 #include "log.h"
 enum { OLD = 9, MOST = 512 * 1024 };
 
@@ -14,7 +15,7 @@ static HANDLE file = INVALID_HANDLE_VALUE;
 static DWORD size;
 static wchar_t folder[300], stem[320];                   /* with "\" at the end; and with the program's name after it */
 static const wchar_t *name;
-static int busy;
+static int busy, runs;                                  /* runs: files begun */
 
 static void *core(const wchar_t *what)                   /* OpenIHU's import list lacks these */
 {
@@ -22,18 +23,28 @@ static void *core(const wchar_t *what)                   /* OpenIHU's import lis
   return dll ? (void *)GetProcAddressW(dll, what) : 0;
 }
 
-static void copy_file(const wchar_t *from, const wchar_t *to)
+/* Bytes begin to end of one file into another, which is made anew, or has them put at its end if it holds just the `begin` bytes before them. How far it got */
+static DWORD copy_part(const wchar_t *from, const wchar_t *to, DWORD begin, DWORD end)
 {
   BYTE buf[2048];                                        /* not static: a panic may come from a second thread */
-  DWORD n = 0, put = 0;
+  DWORD n = 0, put = 0, at = begin;
+  HANDLE out = INVALID_HANDLE_VALUE;
   HANDLE in = CreateFileW(from, GENERIC_READ, FILE_SHARE_READ | FILE_SHARE_WRITE, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
-  if (in == INVALID_HANDLE_VALUE) return;
-  HANDLE out = CreateFileW(to, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+  if (in == INVALID_HANDLE_VALUE) return 0;
+  if (begin) {
+    out = CreateFileW(to, GENERIC_WRITE, 0, 0, OPEN_EXISTING, FILE_ATTRIBUTE_NORMAL, 0);
+    if (out != INVALID_HANDLE_VALUE && GetFileSize(out, 0) != begin) { CloseHandle(out); out = INVALID_HANDLE_VALUE; }   /* another stick in its place, or a write that failed */
+    if (out == INVALID_HANDLE_VALUE) at = 0;
+  }
+  if (out == INVALID_HANDLE_VALUE) out = CreateFileW(to, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
   if (out != INVALID_HANDLE_VALUE) {
-    while (ReadFile(in, buf, sizeof buf, &n, 0) && n) WriteFile(out, buf, n, &put, 0);
+    SetFilePointer(in, (LONG)at, 0, 0 /* FILE_BEGIN */);
+    SetFilePointer(out, 0, 0, 2 /* FILE_END */);
+    while (at < end && ReadFile(in, buf, end - at < sizeof buf ? end - at : sizeof buf, &n, 0) && n && WriteFile(out, buf, n, &put, 0)) at += n;
     CloseHandle(out);
   }
   CloseHandle(in);
+  return at;
 }
 
 static void path_of(wchar_t *to, int old) { if (old) wsprintfW(to, L"%s.%d.log", stem, old); else wsprintfW(to, L"%s.log", stem); }
@@ -59,6 +70,7 @@ static int begin(void)
   file = CreateFileW(to, GENERIC_WRITE, FILE_SHARE_READ, 0, OPEN_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
   if (file == INVALID_HANDLE_VALUE) return 0;
   SetFilePointer(file, 0, 0, 2 /* FILE_END */);
+  runs++;
   size = 0;                                              /* what this program has written: a file that cannot be moved is not tried again at every line */
   return 1;
 }
@@ -168,20 +180,30 @@ void log_drop_held(void)
 
 /* ---- USB sticks ---- */
 
-void log_to_sticks(void)
+/* The stick gets each byte of this run's log once: writing all of it again every ten seconds held the thread that draws for as long as that took.
+ * whole: the files of the runs before too, and this run's from its first byte */
+static DWORD sent;                                       /* how much of view.log the sticks have */
+static int sent_run;
+static void to_sticks(int whole)
 {
   static const wchar_t *const FILES[][2] = { { L"view", L"" }, { L"view.1", L"-before" }, { L"held", L"-held" } };   /* held: only there after guard.h has held the app back */
   WIN32_FIND_DATAW fd;
   wchar_t from[340], to[340];
+  DWORD most = 0;
+  int run = runs;                                        /* before the copy: a file begun meanwhile is seen at the next */
   HANDLE h = FindFirstFileW(L"\\UH*", &fd);
   if (h == INVALID_HANDLE_VALUE) return;
-  do for (int i = 0; i < 3; i++) {
+  do for (int i = 0; i < (whole ? 3 : 1); i++) {
     wsprintfW(from, L"%s%s.log", folder, FILES[i][0]);
     wsprintfW(to, L"\\%s\\%s%s.log", fd.cFileName, name, FILES[i][1]);
-    copy_file(from, to);
+    DWORD got = copy_part(from, to, whole || i ? 0 : sent, 0xffffffff);
+    if (!i && got > most) most = got;
   } while (FindNextFileW(h, &fd));
   FindClose(h);
+  sent = most; sent_run = run;
 }
+
+void log_to_sticks(void) { to_sticks(1); }
 
 void log_news(void)                                      /* the stick may come late */
 {
@@ -194,6 +216,7 @@ void log_news(void)                                      /* the stick may come l
     FindClose(h);
   }
   if (sticks) now = size;
-  if (sticks && (sticks != last_sticks || now != last_size)) log_to_sticks();
+  if (sticks && (sticks != last_sticks || runs != sent_run)) to_sticks(1);
+  else if (sticks && now != last_size) to_sticks(0);
   last_sticks = sticks; last_size = now;
 }

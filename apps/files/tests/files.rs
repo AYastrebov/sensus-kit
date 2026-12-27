@@ -231,7 +231,10 @@ fn text(w: &[u16]) -> String { String::from_utf16_lossy(w) }
     assert_eq!(see(&jpeg(0xc0, 1)), View::Picture { w: 6000, h: 4000, fits: true });
     assert_eq!(see(&jpeg(0xc0, 3)), View::Picture { w: 6000, h: 4000, fits: true });
     assert_eq!(see(&jpeg(0xc2, 0)), View::Picture { w: 6000, h: 4000, fits: false });
-    for head in [40u8, 64, 108, 124] { let mut b = b"BM".to_vec(); b.resize(14, 0); b.extend([head, 0, 0, 0, 8, 0, 0, 0, 0xfc, 0xff, 0xff, 0xff]); b.resize(200, 0); assert_eq!(see(&b), View::Picture { w: 8, h: 4, fits: true }) }
+    // a GIF or a BMP is never a picture, whatever its name: the unit's Qt would read it with code that has known faults
+    let mut gif = b"GIF89a\x08\0\x04\0".to_vec(); gif.resize(200, 0);
+    assert_eq!(see(&gif), View::Other);
+    for head in [40u8, 64, 108, 124] { let mut b = b"BM".to_vec(); b.resize(14, 0); b.extend([head, 0, 0, 0, 8, 0, 0, 0, 0xfc, 0xff, 0xff, 0xff]); b.resize(200, 0); assert_eq!(see(&b), View::Other) }
     // cut off or damaged anywhere: no panic
     for b in [jpeg(0xc0, 0), png, b"GIF89a\x01\0\x02\0".to_vec(), b"BM".to_vec()] { for n in 0..b.len().min(80) { let _ = see(&b[..n]); let mut c = b.clone(); c[n] = 0xff; let _ = see(&c); } }
 }

@@ -51,6 +51,19 @@ def check(pkg, out):
             f = root / 'UH1' / stick
             if not f.exists() or not f.read_bytes() or not (app / file).read_bytes().startswith(f.read_bytes()): bad.append(f'{stick} on the stick is not {file}')
 
+    def stick():
+        """the stick gets each byte of the log once: what is new is put at the end, the whole is not written again every ten seconds"""
+        root = out / 'stick'
+        (root / LOGS / 'Earlier').mkdir(parents=True)                        # so that the app's own folder is found by its name below
+        (root / LOGS / 'Earlier').rmdir()
+        root, app = run('stick', 1000, '--state', '0.3,3', '--state', '5,2', '--state', '15,3', end=23)
+        log = (out / 'stick.txt').read_text()
+        mine, there = (app / 'view.log').read_bytes(), root / 'UH1' / f'{app.name}.log'
+        got = there.read_bytes() if there.exists() else b''
+        if not got or not mine.startswith(got) or b'hidden' not in got or got.count(b'shown') < 2: bad.append('stick: the log on the stick lacks what came in the first 21 seconds')
+        wrote = int(m[1]) if (m := re.search(r'sim: (\d+) bytes written to sticks', log)) else 0
+        if not len(got) <= wrote < len(got) * 5 // 4: bad.append(f'stick: {wrote} bytes were written for a log of {len(got)}')
+
     def elsewhere():
         (out / 'elsewhere/HDD3').mkdir(parents=True)
         (out / 'elsewhere/HDD3/homebrew').write_bytes(b'not a folder')
@@ -111,9 +124,9 @@ def check(pkg, out):
             return found + [f'{where}: {ln}' for ln in log.splitlines() if 'PROBLEM' in ln]
         with ThreadPoolExecutor(4) as four: return [b for g in four.map(one, jobs) for b in g]
 
-    with ThreadPoolExecutor(6) as pool:
+    with ThreadPoolExecutor(7) as pool:
         more = pool.submit(crash)
-        for f in [pool.submit(g) for g in (runs, elsewhere, read, long, held)]: f.result()
+        for f in [pool.submit(g) for g in (runs, stick, elsewhere, read, long, held)]: f.result()
         bad.extend(more.result())
     return bad
 

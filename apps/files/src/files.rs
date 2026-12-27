@@ -347,10 +347,9 @@ pub fn view<D: Disk>(d: &D, path: &[u16]) -> Result<View, u32> {
 /// Width, height, and whether Qt has to hold all of it in memory to show it small
 fn picture(b: &[u8]) -> Option<(u32, u32, bool)> {
     let be = |i: usize, n: usize| b.get(i..i + n).map(|s| s.iter().fold(0u32, |v, x| v << 8 | *x as u32));
-    let le = |i: usize, n: usize| b.get(i..i + n).map(|s| s.iter().rev().fold(0u32, |v, x| v << 8 | *x as u32));
     if b.starts_with(b"\x89PNG\r\n\x1a\n") { return Some((be(16, 4)?, be(20, 4)?, true)) }
-    if b.starts_with(b"GIF8") { return Some((le(6, 2)?, le(8, 2)?, true)) }
-    if b.starts_with(b"BM") && matches!(le(14, 4)?, 40 | 64 | 108 | 124) { return Some((le(18, 4)?, (le(22, 4)? as i32).unsigned_abs(), true)) }
+    // No GIF and no BMP: the readers of the unit's Qt 5.1.0 are older than the mending of CVE-2015-1860 and CVE-2015-1858, and a stick may come from anybody.
+    // Qt picks its reader by what a file begins with, as this does, so a GIF named .jpg does not reach it either.
     if !b.starts_with(&[0xff, 0xd8, 0xff]) { return None }
     let mut i = 2;
     loop {
