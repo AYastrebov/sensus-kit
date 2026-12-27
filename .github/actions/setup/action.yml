@@ -1,7 +1,7 @@
 name: Tools
 description: What the README asks for, on Fedora
 inputs:
-  rust: { description: Also Rust, default: "true" }
+  rust: { description: "Also Rust, if this folder has a rust-toolchain.toml", default: "." }
 runs:
   using: composite
   steps:
@@ -11,9 +11,9 @@ runs:
           fontconfig google-noto-sans-fonts xorg-x11-server-Xvfb libglvnd-gles libglvnd-egl mesa-dri-drivers mesa-libEGL mesa-libGL libxkbcommon dbus-libs glib2 freetype
         clang --version | head -1
         uv python install 3.13    # Fedora's uv loads no Python by itself
-    - if: inputs.rust == 'true'
-      shell: bash
+    - shell: bash
       run: |
+        [ -f "${{ inputs.rust }}/rust-toolchain.toml" ] || exit 0
         rustup-init -y -q --no-modify-path --default-toolchain none
         echo "$HOME/.cargo/bin" >> "$GITHUB_PATH"
-        cd apps/slint-showcase && "$HOME/.cargo/bin/rustup" toolchain install --profile minimal    # the one in rust-toolchain.toml
+        cd "${{ inputs.rust }}" && "$HOME/.cargo/bin/rustup" toolchain install --profile minimal    # the one in rust-toolchain.toml

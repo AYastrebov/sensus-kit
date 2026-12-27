@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Tests the tools that make packages and new apps: a few seconds, no build. Works on a copy and leaves nothing in apps/.
+"""Tests the tools that make packages and new apps: a few seconds, no build. Works on a copy and leaves nothing behind.
 
   tools/test.py"""
 import json
@@ -105,24 +105,65 @@ def usb():
         m.write_bytes(raw); (d / 'a b.png').unlink(missing_ok=True)
 
 
+def slots():
+    """ihu-slots.py writes the tables that were written by hand, and proven so, for Stopwatch, Files and NES Player before there was a kit"""
+    import importlib.util
+    spec = importlib.util.spec_from_file_location('slots', ROOT / 'tools/ihu-slots.py')
+    s = importlib.util.module_from_spec(spec); spec.loader.exec_module(s)
+    old = ['onWill', 'onDid', 'onFrame', 'onFull']             # those two had no onDraw
+    names, entries, data = s.tables(s.read('kept(int,int,int) a\nlapped(int,int,int) b'), old)
+    check('slots: three ints, as the Stopwatch had them', names == 'TileShell\\0onWill\\0\\0onDid\\0onFrame\\0onFull\\0onKept\\0onLapped' and
+          entries == [(0, 0, 9), (1, 10, 6), (2, 17, 0), (3, 18, 5), (4, 24, 7), (5, 32, 6), (6, 39, 6), (7, 46, 8)] and
+          data == [7, 0, 0, 0, 6, 14, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 44, 2, 10, 3, 0, 45, 2, 10, 4, 0, 46, 2, 10, 5, 0, 47, 2, 10, 6, 3, 48, 2, 10, 7, 3, 55, 2, 10,
+                   43, 43, 43, 43, 43, 2, 2, 2, 2, 2, 2, 43, 2, 2, 2, 2, 2, 2, 0], (names, entries, data))
+    names, entries, data = s.tables(s.read('asked(QString) a'), old)
+    check('slots: a text, as Files had it', entries[-1] == (6, 39, 7) and
+          data == [7, 0, 0, 0, 5, 14, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 39, 2, 10, 3, 0, 40, 2, 10, 4, 0, 41, 2, 10, 5, 0, 42, 2, 10, 6, 1, 43, 2, 10, 43, 43, 43, 43, 43, 10, 2, 0], (entries, data))
+    names, entries, data = s.tables(s.read('pad(int,int) a\nplay(int,int) b\nact(int) c\ncopy(int,int) d\nremove(int,int) e'))
+    check('slots: with onDraw, as NES Player had them', names == 'TileShell\\0onWill\\0\\0onDid\\0onDraw\\0onFrame\\0onFull\\0onPad\\0onPlay\\0onAct\\0onCopy\\0onRemove' and
+          entries == [(0, 0, 9), (1, 10, 6), (2, 17, 0), (3, 18, 5), (4, 24, 6), (5, 31, 7), (6, 39, 6), (7, 46, 5), (8, 52, 6), (9, 59, 5), (10, 65, 6), (11, 72, 8)] and
+          data == [7, 0, 0, 0, 10, 14, 0, 0, 0, 0, 0, 0, 0, 0, 1, 0, 64, 2, 10, 3, 0, 65, 2, 10, 4, 0, 66, 2, 10, 5, 0, 67, 2, 10, 6, 0, 68, 2, 10,
+                   7, 2, 69, 2, 10, 8, 2, 74, 2, 10, 9, 1, 79, 2, 10, 10, 2, 82, 2, 10, 11, 2, 87, 2, 10, 43, 43, 43, 43, 43,
+                   43, 2, 2, 2, 2, 43, 2, 2, 2, 2, 43, 2, 2, 43, 2, 2, 2, 2, 43, 2, 2, 2, 2, 0], (names, entries, data))
+    (tmp / 'own.c').write_text('void on_start(void)\n{\n}\nvoid on_shown(int shown) { }\nvoid on_beat(void);\n')
+    (tmp / 'own.rs').write_text('#[no_mangle] pub extern "C" fn on_end() {}\n')
+    (tmp / 'page.def').write_text('# a remark\nasked(QString)  app_ask   # more\n')
+    code, out = tool(ROOT / 'tools/ihu-slots.py', tmp / 'page.def', tmp / 'slots.inc', tmp / 'own.c', tmp / 'own.rs')
+    text = (tmp / 'slots.inc').read_text() if code == 0 else out
+    check('slots: finds the moments an app has, in C and in Rust, and no declaration', all(f'm_{m})({a}) = on_{m};' in text for m, a in (('start', 'void'), ('shown', 'int'), ('end', 'void'))) and
+          'm_beat)(void) = 0;' in text and 'm_draw)(void) = 0;' in text and 'app_ask(s1, (int)ihu_wcslen(s1))' in text, text)
+    for name, said, line in [('a type it does not know', 'neither int nor QString', 'asked(double) f'), ('a line that is none', 'not "signal(types) function"', 'asked f'),
+                             ("the kit's own signal", "the kit's own", 'wantsFullScreen() f'), ('a signal twice', 'twice', 'a() f\na() g')]:
+        (tmp / 'bad.def').write_text(line)
+        code, out = tool(ROOT / 'tools/ihu-slots.py', tmp / 'bad.def', tmp / 'bad.inc')
+        check(f'slots refuses {name}', code and said in out, out)
+    (tmp / 'own.c').write_text('void on_stop(void) {}')
+    code, out = tool(ROOT / 'tools/ihu-slots.py', tmp / 'page.def', tmp / 'bad.inc', tmp / 'own.c')
+    check('slots refuses a moment that is none', code and 'no moment' in out, out)
+
+
 def new_app():
-    root = tmp / 'root'
-    leave = shutil.ignore_patterns('build', 'target', 'dist', '__pycache__')
-    shutil.copytree(ROOT / 'skills/sensus-slint', root / 'skills/sensus-slint', ignore=leave)
-    shutil.copytree(ROOT / 'apps/slint-showcase', root / 'apps/slint-showcase', ignore=leave)
-    make = lambda *a: tool(root / 'skills/sensus-slint/scripts/new-app.py', *a)
-    apps = lambda: sorted(p.name for p in (root / 'apps').iterdir())
-    for name, said, args in [('no author', 'needed', ('Fuel Log', '--id', '0xBF')), ("another app's ID", 'taken by Homebrew', ('Fuel Log', '--id', '0xC1', '--author', 'A')),
-                             ("this workspace's ID", 'taken by slint-showcase', ('Fuel Log', '--id', '0xB5', '--author', 'A')), ('an ID out of range', '0x50 to 0xFF', ('Fuel Log', '--id', '0x4F', '--author', 'A')),
-                             ('a name with signs', 'the name', ('Fuel/Log', '--id', '0xBF', '--author', 'A')), ('a folder with signs', 'the folder', ('Fuel', '--id', '0xBF', '--author', 'A', '--folder', '../x')),
-                             ('to update the showcase', 'was not made by', ('--update', 'slint-showcase')), ('to update what is not there', 'was not made by', ('--update', 'nothing'))]:
+    """on a copy of the kit, since it adds to ids.md; `tools/trial.py` builds and runs what it makes"""
+    kit = tmp / 'sensus-kit'
+    shutil.copytree(ROOT, kit, ignore=shutil.ignore_patterns('build', 'target', 'dist', '__pycache__', 'lib'), symlinks=True)
+    make = lambda *a: tool(kit / 'skills/sensus-kit/scripts/new-app.py', *a)
+    made = lambda: sorted(p.name for p in tmp.glob('sensus-*'))
+    for name, said, args in [('no author', 'required', ('Fuel Log', '--id', '0xBF')), ("another app's ID", 'taken by Homebrew', ('Fuel Log', '--id', '0xC1', '--author', 'A')),
+                             ('an ID of ours', 'taken by Stopwatch', ('Fuel Log', '--id', '0xB6', '--author', 'A')), ('an ID out of range', '0x50 to 0xFF', ('Fuel Log', '--id', '0x40', '--author', 'A')),
+                             ('a name with signs', 'the name', ('Fuel/Log', '--id', '0xBF', '--author', 'A'))]:
         code, out = make(*args)
-        check(f'new-app refuses {name}', code and said in out and apps() == ['slint-showcase'], out)
+        check(f'new-app refuses {name}', code and said in out and made() == ['sensus-kit'], out)
     code, out = make('Fuel Log', '--id', '0xBF', '--author', 'Someone', '--summary', 'Counts litres')
     check('new-app: makes one', code == 0 and 'still names' not in out, out)
     if code: return
-    app, read = root / 'apps/fuel-log', lambda f: (root / 'apps/fuel-log' / f).read_text(encoding='utf-8')
-    check('new-app: its names', all(t in read(f) for f, t in [('app.conf', 'ViewProcess     = fuellog.exe'), ('app.conf', '0x000000BF'), ('app.conf', 'Someone'), ('host/host.cpp', 'LOG_NAME L"FuelLog"'), ('tests/run.py', '0x000000BF')]), read('app.conf'))
+    app = tmp / 'sensus-fuel-log'
+    read = lambda f: (app / f).read_text(encoding='utf-8')
+    check('new-app: its names', all(t in read(f) for f, t in [('app.conf', 'ViewProcess     = fuellog.exe'), ('app.conf', '0x000000BF'), ('app.conf', 'PartNumber      = 99000191AA'), ('app.conf', 'Someone'),
+                                                             ('README.md', '# Fuel Log for the Sensus'), ('README.md', 'Counts litres.'), ('qml/main.qml', 'text: "Fuel Log"'), ('LICENSE', 'Someone'),
+                                                             ('.github/workflows/tests.yml', 'Someone/sensus-kit/.github/workflows/app.yml'), ('.gitmodules', 'path = kit')]), out)
+    check('new-app: the ID is in the list', '| `0xBF` | Fuel Log | [sensus-fuel-log]' in (kit / 'ids.md').read_text())
+    staged = subprocess.run(['git', '-C', str(app), 'status', '--porcelain'], capture_output=True, text=True).stdout
+    check('new-app: a repository with all of it staged, the kit as its submodule, and no commit', 'A  kit\n' in staged and 'A  qml/main.qml' in staged and '??' not in staged, staged)
     for f in ('app_pane', 'icon', 'mini', 'tile'):
         size = subprocess.run(['magick', str(app / f'icons/{f}.png'), '-format', '%w %h %@', 'info:'], capture_output=True, text=True).stdout
         w, h, iw, ih = map(int, re.match(r'(\d+) (\d+) (\d+)x(\d+)', size).groups())
@@ -130,35 +171,10 @@ def new_app():
         check(f'icons: {f} has its margin', (w, h) == (want[0],) * 2 and max(iw, ih) == want[1], size)
     code, out = make('Fuel Log', '--id', '0xBE', '--author', 'A')
     check('new-app refuses a folder that is there', code and 'exists' in out, out)
-    shared, own = ('src/shell.rs', 'src/unit.rs', 'host/guard.h', 'host/host.cpp', 'ui/kit/kit.slint', 'Makefile', 'app/qml/main.qml'), ('src/lib.rs', 'ui/main.slint', 'app.conf', 'tests/run.py', 'Cargo.toml', 'README.md', 'icons/icon.svg')
-    before = {f: read(f) for f in shared + own}
-    for f in before: (app / f).write_text(before[f] + '\n// changed\n')
-    (app / 'ui/kit/old.slint').write_text('// no longer in the kit')
-    (app / 'app.conf').write_text(before['app.conf'] + '; changed\n')
-    mine = {f: read(f) for f in own}
-    code, out = make('--update', 'fuel-log')
-    check('new-app --update: the shared files are the new ones', code == 0 and all(read(f) == before[f] for f in shared) and not (app / 'ui/kit/old.slint').exists(), [out, *(f for f in shared if read(f) != before[f])])
-    lock = re.search(r'name = "fuellog"\nversion = "([^"]+)"|name = "fuel-log"\nversion = "([^"]+)"', before.get('Cargo.lock') or read('Cargo.lock'))
-    check('new-app: Cargo.lock has its version', lock and '0.1.0-beta' in lock.groups(), lock)
-    check("new-app --update: the app's own files stay", all(read(f) == mine[f] for f in own), [f for f in own if read(f) != mine[f]])
-
-    code, out = make('--update', 'fuel-log', '--add', 'net')
-    net = 'host/net/net.c'
-    check('new-app --add net: with its own names', code == 0 and 'PACKAGE = 0x000000BF' in read(net) and 'Fuel Log' in read(net) and 'howcase' not in read(net) and (app / 'src/net.rs').exists() and (app / 'src/http.rs').exists(), out)
-    was = read(net)
-    for f in (net, 'src/net.rs'): (app / f).write_text(read(f) + '// changed')
-    code, out = make('--update', 'fuel-log')
-    check('new-app --update: host/net too, but not src/net.rs, and it says so', code == 0 and read(net) == was and read('src/net.rs').endswith('// changed') and 'src/net.rs' in out, out)
-    (app / 'app.conf').write_text(read('app.conf').replace('= Fuel Log', '= Fuel Book'))
-    app.rename(root / 'apps/other')
-    code, out = make('--update', 'other')
-    now = lambda f: (root / 'apps/other' / f).read_text(encoding='utf-8')
-    check('new-app --update: program and log keep their names in an app that got new ones', code == 0 and 'LOG_NAME L"FuelLog"' in now('host/host.cpp') and 'fuellog.lib' in now('Makefile'), out)
-    shutil.copytree(root / 'apps/slint-showcase', root / 'apps/lab')
-    code, out = make('--update', 'lab')
-    check('new-app refuses to update a copy of the showcase', code and 'was not made by' in out, out)
+    code, out = make('Fuel Book', '--id', '0xBF', '--author', 'A')
+    check('new-app refuses the ID it has just given', code and 'taken by Fuel Log' in out, out)
 
 
-try: manifests(); a9(); usb(); new_app()
+try: manifests(); a9(); usb(); slots(); new_app()
 finally: shutil.rmtree(tmp, ignore_errors=True)
 sys.exit(bool(bad))

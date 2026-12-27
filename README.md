@@ -1,121 +1,61 @@
-# sensus-slint
+# sensus-kit
 
-Make apps for the centre display of Volvo Sensus head units (IHU: Windows CE 7, ARM, Qt 5.1), in **Rust with [Slint](https://slint.dev)**, on Linux, without Visual Studio.
-It is made so that a coding agent can build a good app with it, and works as well for people. Unofficial, and not affiliated with Volvo or SixtyFPS.
+What every tile app for the centre display of Volvo Sensus head units (IHU: Windows CE 7, ARM, Qt 5.1) needs besides its own page: the view program, the build,
+a simulator, and a script that starts a new app in a repository of its own. On Linux, without Visual Studio, Volvo files or Qt headers. Unofficial, and not affiliated with Volvo.
 
 > [!CAUTION]
 > Unofficial software can permanently damage a head unit. You use this at your own risk, without any warranty. Use the apps only while parked.
 
-**Only want to use the apps?** See [Install the apps](#install-the-apps). A short tour is on [the website](https://ayastrebov.github.io/sensus-slint/).
+**State:** simulator only. The view program in `host/` is the one host of Stopwatch, Files and NES Player made into one; none of the three has run in a car on it yet.
+Its forerunner, the host of Slint Showcase 0.1.0, ran in one car with an IHU 3.2.
 
-| Open tile | Controls | Gauges | Themes |
-|---|---|---|---|
-| ![Open tile](images/showcase-tile.png) | ![Controls](images/showcase-controls.png) | ![Gauges](images/showcase-gauges.png) | ![Theme](images/showcase-theme-night.png) |
+## The apps that use it
 
-The Slint Showcase in the PC simulator. [More screenshots](#screenshots)
+| App | Repository | What it adds to the kit |
+|---|---|---|
+| Stopwatch | [sensus-stopwatch](https://github.com/AYastrebov/sensus-stopwatch) | a page, and 150 lines that keep the time on the disk |
+| Files | [sensus-files](https://github.com/AYastrebov/sensus-files) | a page, and a Rust library that does all that touches files |
+| NES Player | [sensus-nes](https://github.com/AYastrebov/sensus-nes) | a page, an emulator on a second thread, sound, and its picture in OpenGL over the page |
 
-**State:** beta. Showcase 0.1.0 ran in one car, with an IHU 3.2. Everything later has run in the simulator only, as far as we know.
+Each pins the kit as a git submodule in `kit/`, so a tag of an app always builds the same program. The packages for cars are in [sensus-apps](https://github.com/AYastrebov/sensus-apps).
+Apps in Rust with Slint, and their widgets, are in [sensus-slint](https://github.com/AYastrebov/sensus-slint).
 
-## Install the apps
+## A new app
 
-The finished apps are in **[AYastrebov/sensus-apps](https://github.com/AYastrebov/sensus-apps)**, a repository for **[Homebrew](https://github.com/aaayd/SPAppstore)**, aaayd's app installer that runs on the head unit.
+Linux with clang, lld, llvm, make and uv; ImageMagick for icons; rustup only for an app with Rust.
 
-**The apps are listed for the IHU 3.2 only.** With an IHU 3.1, do not install Homebrew for them: nobody has reported it working there, and owners report endless restarts with 1.1.3 or older.
-On an IHU 3.0, one owner reports that a newer version works; **never install 1.1.3 or older** there either.
+    git clone https://github.com/AYastrebov/sensus-kit && cd sensus-kit
+    make -C OpenIHU/sdk libs
+    skills/sensus-kit/scripts/new-app.py "Fuel Log" --id 0xBC --author YOU --summary "What it does."
+    cd ../sensus-fuel-log && make test          # 8 lines, all PASS
+    make run                                    # in the simulator, by hand
 
-1. Install Homebrew on the unit, as [its README](https://github.com/aaayd/SPAppstore#install) says. Read its warnings first.
-2. In Homebrew: **Repositories**, **Add repository**, type `AYastrebov/sensus-apps`, **Add**.
-3. **Apps**, choose **Slint Showcase** or **Stopwatch**, **Install**. **Files** and **NES Player** are on the repository's `beta` branch only: the **Branch** button under it.
+That is a repository beside the kit, with a page (`qml/main.qml`), a small program part (`host/`), tests, a README and the kit pinned in `kit/`. `ids.md` lists the PackageIDs in use.
+For a coding agent, `skills/sensus-kit` is the skill that does this and says how to go on.
 
-What has been tried in a car, and what to do if a unit keeps restarting, is in the [README of sensus-apps](https://github.com/AYastrebov/sensus-apps#readme).
-
-## What you get
+## What is in it
 
 | | |
 |---|---|
-| `apps/slint-showcase` | **Slint Showcase**: every component, animations, themes, and tests of the internet connection, the position and the car's settings. New apps take their shared parts from here |
-| `apps/slint-showcase/ui/kit` | the component kit: cards, buttons, fields with an on-screen keyboard and number pad, dials, lists, tabs, themes |
-| `apps/slint-showcase/host` | the program that shows Slint's picture as a tile of the unit, in its own Qt. MIT, for any app |
-| `apps/stopwatch-tile` | **Stopwatch**: a small app in plain QML on the same host, without Rust. MIT |
-| `apps/files` | **[Files](apps/files/README.md)**: a file manager for USB sticks and the unit's folders. Not yet tried in a car. QML with a Rust side on the same host. MIT |
-| `apps/nes`, `third_party/quicknes` | **[NES Player](apps/nes/README.md)**: plays `.nes` files from a USB stick, or copied to the unit, with the emulator QuickNES. Not yet tried in a car. QML and C on the same host. GPL 2.0 |
-| `skills/sensus-slint` | the skill for coding agents, with [`KIT.md`](skills/sensus-slint/KIT.md) (each component with a working example), [`SLINT.md`](skills/sensus-slint/SLINT.md) (what Slint does differently here), and the script that starts an app |
-| `sim/` | **[the simulators](sim/README.md)**, with how they work. They run the real ARM program, use it by the names on its screen, print a screen as text, find mistakes in it, and play a unit that fails. `ihu-aa-sim.py` there runs aaayd's [Android Auto+](https://github.com/aaayd/SensusAndroidAutoPlus) from a clone of it |
-| `tools/` | makes the manifest, and checks a program for the older processor of the IHU 3.0 |
-| `OpenIHU/sdk`, `third_party/bearssl` | the parts of the [OpenIHU SDK](https://github.com/x119/OpenIHU) and [BearSSL](https://www.bearssl.org) that the apps use. Both MIT, unmodified |
+| `host/` | The view program, `tile.cpp`: the Qt window, the handshake with the unit's home screen, the log, crash reports, and the guard against endless restarts. `tile.h` says what an app can add. MIT |
+| `qml/` | Page parts that apps share: `Button.qml`. MIT |
+| `rust/` | For apps with a Rust side: `unit.rs`, and the build flags. MIT |
+| `app.mk` | The build of an app: its own Makefile is two lines. MIT |
+| `template/` | The app that `new-app.py` starts from. MIT |
+| `sim/` | The simulators: the real ARM program runs against stand-ins for Qt and the unit. [`sim/README.md`](sim/README.md) explains them. `ihu_app.py` is what an app's tests begin with |
+| `tools/` | The manifest, the icons, the check for the IHU 3.0's processor, `ihu-slots.py` (MIT), and the kit's tests |
+| `skills/sensus-kit/` | The skill, with `new-app.py` and `release.py` |
+| `OpenIHU/sdk` | Start-up code, headers and import libraries from [x119/OpenIHU](https://github.com/x119/OpenIHU) (MIT), unmodified |
 
-## Screenshots
+## Tests
 
-**Slint Showcase**, 0.1.10-beta. Each page is made of the component kit.
+    python3 tools/test.py        # the tools: a few seconds
+    tools/trial.py               # makes an app from the template, builds and runs it: 9 PASS lines, about a minute
 
-| | | |
-|---|---|---|
-| ![Open tile](images/showcase-tile.png) | ![Controls page](images/showcase-controls.png) | ![Motion page](images/showcase-motion.png) |
-| The open tile on the home screen | **Controls:** buttons, sliders, switches, choices | **Motion:** easing curves and other animations |
-| ![On-screen keyboard](images/showcase-keyboard.png) | ![Number pad](images/showcase-numbers.png) | ![Work on a second thread](images/showcase-thread.png) |
-| **Keyboard:** appears with a text field, has accented letters; the note is kept | **Number pad** for number fields | **Second thread:** slow work while the screen goes on moving |
-| ![Gauges page](images/showcase-gauges.png) | ![Lists page](images/showcase-lists.png) | ![About page](images/showcase-about.png) |
-| **Gauges:** a dial and bars, with made-up values | **Lists:** scroll, choose, add, remove | **About:** how fast the unit draws |
-| ![Night theme in blue](images/showcase-theme-night.png) | ![Light theme in orange](images/showcase-theme-light.png) | ![Teal theme with square corners](images/showcase-theme-square.png) |
-| **Theme:** night, in blue | **Theme:** light, in orange | **Theme:** teal, with square corners |
-| ![Car page](images/showcase-car.png) | ![Position](images/showcase-position.png) | ![The unit's settings](images/showcase-unit.png) |
-| **Car:** an internet test | **Car:** the position, here of the Brandenburg Gate | **Car:** driving, and the unit's settings |
-| ![Blocked connection](images/showcase-blocked.png) | | |
-| **Car:** what it says when the unit lets nothing out | | |
-
-**Stopwatch**, 0.1.6-beta, in plain QML.
-
-| ![Open tile](images/stopwatch-tile.png) | ![Full screen](images/stopwatch-full.png) |
-|---|---|
-| The open tile, running | Full screen, with all laps |
-
-**[Files](apps/files/README.md)**, 0.1.0-beta, in QML with a Rust side.
-
-| | | |
-|---|---|---|
-| ![Places](images/files-places.png) | ![A USB stick](images/files-stick.png) | ![Chosen files](images/files-chosen.png) |
-| **Places:** USB sticks and the unit's folders | **A USB stick** with folders and files | **Chosen** files, to copy, move or delete |
-| ![A picture](images/files-picture.png) | ![Copying](images/files-copy.png) | ![Open tile](images/files-tile.png) |
-| **A picture** from the stick | **Copying** to the unit | The open tile |
-
-**[NES Player](apps/nes/README.md)**, 0.1.1-beta, in QML and C. It has no games in it; the one shown is [Thwaite](https://github.com/pinobatch/thwaite-nes) by Damian Yerrick (GPL 3.0 or later).
-
-| ![The games](images/nes-list.png) | ![A game](images/nes-game.png) | ![Pause](images/nes-pause.png) |
-|---|---|---|
-| The games on the unit and on a stick | A game, with its pad | Pause |
-
-All from the PC simulator; the speed on the About page is the PC's.
-
-## Make your own app
-
-You need Linux with clang, lld, llvm, make, rustup and [uv](https://docs.astral.sh/uv/), and ImageMagick for the icons.
-The tests use Python 3.13: `uv python install 3.13`, if your uv does not load it by itself, as Fedora's.
-The simulator needs OpenGL ES 2 (`libGLESv2.so.2`) and a display. On a computer without one put `xvfb-run -a -s "-screen 0 1024x1200x24"` before a command.
-
-```sh
-git clone https://github.com/AYastrebov/sensus-slint && cd sensus-slint
-make -C OpenIHU/sdk libs
-skills/sensus-slint/scripts/new-app.py "Fuel Log" --id 0xB7 --author "Your name"
-make -C apps/fuel-log test                  # in the simulator
-sim/ihu_look.py apps/fuel-log full look     # the screen as text and picture, with the mistakes in it
-```
-
-That is a counter with an open tile, a full screen, a text field with the keyboard, saved values, icons, a way to do slow work on a second thread, and tests, also of failing starts, no memory and a
-full disk. Internet access is not in it; [the skill](skills/sensus-slint/SKILL.md) says how to add it from the showcase.
-
-Choose an ID from `0x50` to `0xFF` that no other app in the store has. To let an agent build the app, have it read `skills/sensus-slint/SKILL.md`, or link that folder into your agent's skills.
-
-To try the showcase: `make -C apps/slint-showcase run`, then F for full screen, T for the tile, and the mouse for your finger.
-
-## Publish it
-
-People install apps with [Homebrew](https://github.com/aaayd/SPAppstore), from any public GitHub repository that has an app list.
-
-1. `make -C apps/fuel-log dist` makes the package and, for the GPL, a zip of its source.
-2. Make a repository for your packages, as the [sample repository](https://github.com/aaayd/SPAppstore-SampleRepo) shows. [sensus-apps](https://github.com/AYastrebov/sensus-apps) is an example.
-3. People add it in Homebrew by its name, `you/your-repository`. To be in the list that Homebrew starts with, make a pull request to [SPAppstore-Repo](https://github.com/aaayd/SPAppstore-Repo#add-your-app).
+A pass says nothing about installing, starting from the launcher, or speed on a unit. After a change to the kit, run the tests of each app against it too:
+`make test KIT=../sensus-kit` in the app's folder.
 
 ## Licences
 
-The showcase, its component kit and apps made from them are under the [GPL 3.0](LICENSE), because they use Slint under it. The host, `src/unit.rs`, the Stopwatch and Files are MIT: files say so with
-`SPDX-License-Identifier: MIT`. Everything of ours without such a mark, also the simulator and the tools, is under the GPL. For an app without the GPL, start from the Stopwatch. NES Player is under the [GPL 2.0](apps/nes/LICENSE), because of its emulator, which must not get into a program with Slint. Other people's parts: [showcase](apps/slint-showcase/THIRD-PARTY.md), [Stopwatch](apps/stopwatch-tile/THIRD-PARTY.md), [Files](apps/files/THIRD-PARTY.md), [NES Player](apps/nes/THIRD-PARTY.md), [DIM Test](apps/dim-test/THIRD-PARTY.md).
+What is linked or copied into an app is MIT, so an app can have any licence: `host/`, `qml/`, `rust/`, `app.mk`, `template/`, `tools/ihu-slots.py` and `skills/sensus-kit`; the files say so with
+`SPDX-License-Identifier: MIT`, and the text is in `host/LICENSE`. The simulators and the other tools are under the [GPL 3.0](LICENSE). `OpenIHU/sdk` is other people's, under MIT.
