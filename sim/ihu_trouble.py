@@ -38,7 +38,7 @@ def check(pkg, out):
         if name == 'no-qml':
             app = out / 'no-qml-package'
             shutil.copytree(pkg, app, ignore=shutil.ignore_patterns('qml'))
-        try: p = subprocess.run([str(SIM), str(app / exe), '--id', hex(pid), '--root', str(root), *args.split()], capture_output=True, text=True, timeout=60)
+        try: p = subprocess.run([str(SIM), str(app / exe), '--id', hex(pid), '--root', str(root), *args.split()], capture_output=True, text=True, timeout=600)
         except subprocess.TimeoutExpired: return [f'{name}: it hangs']
         log = p.stdout + p.stderr
         (out / f'{name}.txt').write_text(log)

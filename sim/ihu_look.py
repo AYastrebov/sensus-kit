@@ -40,7 +40,7 @@ TOUCH = 60          # pixels: a good 10 mm on this screen
 SMALL = 21          # pixels of letter size
 
 
-def run(app, steps, out, *, keep=None, args=(), timeout=100):
+def run(app, steps, out, *, keep=None, args=(), timeout=600):
     """Does the steps with the package of the app's folder. Returns (output of the simulator, its exit code); each look is in out."""
     app, out = Path(app).resolve(), Path(out).resolve()
     conf = (app / 'app.conf').read_text(encoding='utf-8')

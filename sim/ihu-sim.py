@@ -76,6 +76,8 @@ class Sim:
         self.o = o
         self.root = Path(o.root).resolve()
         self.t0 = time.monotonic()
+        self.clock_file, self.clock_read, self.clock_lost, self.clock_last = None, 0.0, 0.0, 0.0
+        self.clock_lost0 = self.waited()
         self.buf = mmap.mmap(-1, MEM)
         self.host = C.addressof(C.c_char.from_buffer(self.buf))
         self.uc = Uc(UC_ARCH_ARM, UC_MODE_ARM)
@@ -252,7 +254,22 @@ class Sim:
         self.jump = (fn, a)
 
     # ---- host events and scripting ----
-    def now(self): return time.monotonic() - self.t0
+    def waited(self):
+        """seconds this program stood ready and got no processor: with many simulators on few cores that is most of the time"""
+        try:
+            if self.clock_file is None: self.clock_file = os.open('/proc/self/schedstat', os.O_RDONLY)
+            return int(os.pread(self.clock_file, 64, 0).split()[1]) / 1e9
+        except (OSError, IndexError, ValueError):
+            self.clock_file = False
+            return 0.0
+
+    def now(self):
+        """the unit's seconds since the start. Time that the computer gave to other programs does not count, so that a test
+        which says "after 4 seconds" means the same on a busy computer as on an idle one"""
+        t = time.monotonic()
+        if self.clock_file is not False and t - self.clock_read > 0.002: self.clock_read, self.clock_lost = t, max(self.clock_lost, self.waited() - self.clock_lost0)
+        self.clock_last = max(self.clock_last, t - self.t0 - self.clock_lost)
+        return self.clock_last
 
     def pump(self, wait=0):
         if self.win:

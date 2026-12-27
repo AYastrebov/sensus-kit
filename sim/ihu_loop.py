@@ -32,7 +32,7 @@ def check(pkg, out):
         data.mkdir(parents=True, exist_ok=True)
         (root / 'UH1').mkdir(exist_ok=True)                        # a USB stick
         if starts is not None: (data / 'starts').write_bytes(starts)
-        p = subprocess.run([str(SIM), str(exe), '--id', hex(pid), '--root', str(root), '--uptime', str(uptime), how, str(end), *more], capture_output=True, text=True, timeout=90)
+        p = subprocess.run([str(SIM), str(exe), '--id', hex(pid), '--root', str(root), '--uptime', str(uptime), how, str(end), *more], capture_output=True, text=True, timeout=600)
         log = p.stdout + p.stderr
         with (out / f'{where}.txt').open('a') as f: f.write(f'---- {uptime} s after the start of the unit\n{log}')
         left = (data / 'starts').read_bytes() if (data / 'starts').exists() else None

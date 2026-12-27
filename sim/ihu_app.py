@@ -46,7 +46,7 @@ class App:
         """the app's own folder on the unit's disk of the run `name`"""
         return self.out / name / f'root/HDD3/Qt/0x{self.id:08X}/data'
 
-    def unit(self, name, args, before=None, timeout=90):
+    def unit(self, name, args, before=None, timeout=600):
         """One run. before(root) puts files on the unit first. -> (log, [what is wrong], root). Runs of one name share a disk."""
         root = self.out / name / 'root'
         self.data(name).mkdir(parents=True, exist_ok=True)

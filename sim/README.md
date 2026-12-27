@@ -103,6 +103,8 @@ Runs a native program without Qt, in a window of its own. The apps that use the 
 sim/ihu-sim.py app.exe --cpu a9 --tap 1,200,480 --shot 2,out.png --exit-after 3
 ```
 
+**The clock.** The unit's seconds (`GetTickCount`, `--exit-after`, `--state 5,2`, `--shot`) leave out the time in which the computer gave the simulator no processor, read from `/proc/self/schedstat`. So "after 4 seconds" means the same when twenty simulators share two cores, as on GitHub, as on an idle computer; where that file is missing, it is plain time. A slower processor still does less in a second: leave a run some seconds after the last thing it checks.
+
 ## The checks
 
 The tests of the apps use these, through `ihu_app.py`, which is what an app's `tests/run.py` begins with. The first three also run alone, with a built package and an empty folder for the results; they print what is wrong, or nothing.

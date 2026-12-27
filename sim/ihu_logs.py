@@ -27,7 +27,7 @@ def check(pkg, out):
         root = out / where
         (root / f'HDD3/Qt/0x{pid:08X}/data').mkdir(parents=True, exist_ok=True)
         (root / 'UH1').mkdir(exist_ok=True)
-        p = subprocess.run([str(SIM), str(exe), '--id', hex(pid), '--root', str(root), '--uptime', str(uptime), '--exit-after', str(end), *args], capture_output=True, text=True, timeout=90)
+        p = subprocess.run([str(SIM), str(exe), '--id', hex(pid), '--root', str(root), '--uptime', str(uptime), '--exit-after', str(end), *args], capture_output=True, text=True, timeout=600)
         log = p.stdout + p.stderr
         with (out / f'{where}.txt').open('a') as f: f.write(f'---- {uptime} s after the start of the unit\n{log}')
         bad.extend(f'{where}: {ln}' for ln in log.splitlines() if re.search('PROBLEM|ERROR|panick', ln))
@@ -56,7 +56,7 @@ def check(pkg, out):
         root = out / 'stick'
         (root / LOGS / 'Earlier').mkdir(parents=True)                        # so that the app's own folder is found by its name below
         (root / LOGS / 'Earlier').rmdir()
-        root, app = run('stick', 1000, '--state', '0.3,3', '--state', '5,2', '--state', '15,3', end=23)
+        root, app = run('stick', 1000, '--state', '0.3,3', '--state', '5,2', '--state', '15,3', end=28)     # the copy of second 21 has seven seconds, and the next one is at 31
         log = (out / 'stick.txt').read_text()
         mine, there = (app / 'view.log').read_bytes(), root / 'UH1' / f'{app.name}.log'
         got = there.read_bytes() if there.exists() else b''
@@ -108,7 +108,7 @@ def check(pkg, out):
             where = f'crash-{name}'
             root = out / where
             (root / 'UH1').mkdir(parents=True)
-            p = subprocess.run([str(SIM), str(exe), '--id', hex(pid), '--root', str(root), '--crash', f'1.5,{kind}', '--exit-after', '12' if name == 'slow' else '4', *more], capture_output=True, text=True, timeout=90)
+            p = subprocess.run([str(SIM), str(exe), '--id', hex(pid), '--root', str(root), '--crash', f'1.5,{kind}', '--exit-after', '12' if name == 'slow' else '4', *more], capture_output=True, text=True, timeout=600)
             log = p.stdout + p.stderr
             (out / f'{where}.txt').write_text(log)
             files = [next(iter(d.glob(g)), None) for d, g in ((root / LOGS, '*/view.log'), (root / 'UH1', '*.log'))]
