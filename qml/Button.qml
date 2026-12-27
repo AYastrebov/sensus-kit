@@ -4,6 +4,7 @@ import QtQuick 2.0
 Rectangle {
     id: button
     property string label
+    property int pixels: 28     // the size of the label; smaller for a long one in a narrow button
     property string picture: ""             // instead of the label
     property color base: "#404040"
     property bool live: true
@@ -21,7 +22,7 @@ Rectangle {
         text: button.label
         textFormat: Text.PlainText
         color: "#ffffff"
-        font.pixelSize: 28
+        font.pixelSize: button.pixels
     }
     Image { anchors.centerIn: parent; visible: button.picture !== ""; source: button.picture }
     MouseArea { id: area; anchors.fill: parent; onClicked: if (button.live) button.tapped() }
