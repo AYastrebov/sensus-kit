@@ -1,0 +1,30 @@
+# The landing page of an app that pins this kit in kit/: its repository calls this on a push to main.
+# tools/ihu-site.py makes the page from the app's app.conf, site/page.json and pictures, and GitHub Pages serves it.
+#
+#   on: { push: { branches: [main] }, workflow_dispatch: }
+#   jobs:
+#     pages:
+#       permissions: { contents: read, pages: write, id-token: write }
+#       uses: AYastrebov/sensus-kit/.github/workflows/pages.yml@main
+#
+# Once per repository: Settings, Pages, Source: GitHub Actions. It builds no program and runs no test.
+name: Pages
+on:
+  workflow_call:
+permissions: { contents: read, pages: write, id-token: write }
+concurrency: { group: pages, cancel-in-progress: false }
+
+jobs:
+  pages:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: { name: github-pages, url: "${{ steps.deploy.outputs.page_url }}" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, submodules: true }
+      - run: python3 kit/tools/ihu-site.py . _site
+      - uses: actions/configure-pages@45bfe0192ca1faeb007ade9deae92b16b8254a0d # v6.0.0
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with: { path: _site }
+      - id: deploy
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1

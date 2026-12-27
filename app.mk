@@ -90,4 +90,7 @@ shots: pkg
 dist: pkg
 	mkdir -p dist && rm -f dist/$(PROGRAM)-$(VERSION).zip
 	cd $(PKG) && zip -qrX $(CURDIR)/dist/$(PROGRAM)-$(VERSION).zip . && ls -l $(CURDIR)/dist
-.PHONY: pkg run test shots dist
+# the landing page, as GitHub Pages serves it: from app.conf, site/page.json and the pictures it names
+site:
+	$(KIT)/tools/ihu-site.py . build/site
+.PHONY: pkg run test shots dist site
