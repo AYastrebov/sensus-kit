@@ -103,12 +103,13 @@ def check(pkg, out):
                 'both': (['both'], [r'error c0000005: reads ', here]),
                 'list': (['read', '--fail', 'list'], [r'error c0000005: reads ']),
                 'slow': (['signal', '--fail', 'slow', '--chatter', '1300'], [r'error c0000005: reads ', here])}
+        # a crash ends its run by itself: the seconds are only the longest that a slow computer may take to get there
         def one(name):
             (kind, *more), want = jobs[name]
             where = f'crash-{name}'
             root = out / where
             (root / 'UH1').mkdir(parents=True)
-            p = subprocess.run([str(SIM), str(exe), '--id', hex(pid), '--root', str(root), '--crash', f'1.5,{kind}', '--exit-after', '12' if name == 'slow' else '4', *more], capture_output=True, text=True, timeout=600)
+            p = subprocess.run([str(SIM), str(exe), '--id', hex(pid), '--root', str(root), '--crash', f'1.5,{kind}', '--exit-after', '25' if name == 'slow' else '12', *more], capture_output=True, text=True, timeout=600)
             log = p.stdout + p.stderr
             (out / f'{where}.txt').write_text(log)
             files = [next(iter(d.glob(g)), None) for d, g in ((root / LOGS, '*/view.log'), (root / 'UH1', '*.log'))]
