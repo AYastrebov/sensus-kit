@@ -6,20 +6,19 @@ They run apps for the Volvo Sensus head unit (IHU) on a Linux PC, without a car.
 
 | | What it runs | Use it for |
 |---|---|---|
-| [`ihu-tile-sim.py`](#ihu-tile-simpy-an-app-as-a-tile) | the real ARM program of a tile app, with stand-ins for Qt and the unit's home screen | every app in this repository |
+| [`ihu-tile-sim.py`](#ihu-tile-simpy-an-app-as-a-tile) | the real ARM program of a tile app, with stand-ins for Qt and the unit's home screen | every app that pins the kit |
 | [`ihu_look.py`](#ihu_lookpy-use-an-app-by-the-names-on-its-screen) | the same, but you say `tap Add` instead of coordinates | working on a Rust + Slint app |
 | [`ihu-sim.py`](#ihu-simpy-the-base) | the real ARM program of a native app: Windows CE and OpenGL only | native apps made with the OpenIHU SDK; the base of the tile simulator |
-| [`ihu-aa-sim.py`](#ihu-aa-simpy-android-auto) | the protocol code and the pages of [Android Auto+](https://github.com/aaayd/SensusAndroidAutoPlus), built for the PC | Android Auto+, with a make-believe phone or a real one |
 | [the checks](#the-checks) | an app in many bad situations | `make test` of each app |
 
 ## Start
 
 You need Linux with [uv](https://docs.astral.sh/uv/), which fetches the Python packages by itself, OpenGL ES 2 (`libGLESv2.so.2`) and a display. Building the apps needs
-[some more](../README.md#make-your-own-app). Without a display, put `xvfb-run -a -s "-screen 0 1024x1200x24"` before a command. Only Fedora has been tried.
+[some more](../README.md#a-new-app). Without a display, put `xvfb-run -a -s "-screen 0 1024x1200x24"` before a command. Only Fedora has been tried.
 
 ```sh
 make -C OpenIHU/sdk libs            # once per clone
-make -C apps/slint-showcase run     # builds the showcase and opens it in a window
+make -C ../sensus-stopwatch run     # in an app's repository: builds it and opens it in a window
 ```
 
 The mouse is a finger. **F** gives the app the full screen, **T** the open tile, **H** hides it.
@@ -62,8 +61,8 @@ An app on the unit's home screen is a Qt program that talks to the unit's own us
 The two can be joined: with `--live NAME` each line of the standard input is a text, in JSON, that arrives as the page's signal NAME, and what the program tells the page is printed as `main.qml gets ...`. `apps/files/tests/run.py` does so.
 
 ```sh
-make -C apps/slint-showcase         # builds the program
-E=apps/slint-showcase/build/pkg/showcase.exe
+make -C ../sensus-slint/apps/slint-showcase         # builds the program
+E=../sensus-slint/apps/slint-showcase/build/pkg/showcase.exe
 
 sim/ihu-tile-sim.py $E                                                     # a window
 sim/ihu-tile-sim.py $E --state 0.3,3 --state 2,4 --shot 4,full.png --exit-after 5   # tile, full screen, a picture
@@ -88,7 +87,7 @@ The exit code is 1 if the simulator printed a `PROBLEM`.
 ## ihu_look.py: use an app by the names on its screen
 
 ```sh
-sim/ihu_look.py apps/slint-showcase full 'tap Motion' look
+sim/ihu_look.py ../sensus-slint/apps/slint-showcase full 'tap Motion' look
 ```
 
 It builds the app, does the steps one after the other, then prints the screen as text, saves a picture, and lists mistakes: text that is cut, too small or hard to read, buttons that are too small for a finger or have no name, and things that overlap.
@@ -98,63 +97,28 @@ It builds the app, does the steps one after the other, then prints the screen as
 
 ## ihu-sim.py: the base
 
-Runs a native program without Qt, in a window of its own. The apps in this repository are all tiles and do not start in it; it is the part that loads, emulates and draws for the tile simulator. It has no HMI and no second thread.
+Runs a native program without Qt, in a window of its own. The apps that use the kit are all tiles and do not start in it; it is the part that loads, emulates and draws for the tile simulator. It has no HMI and no second thread.
 
 ```sh
 sim/ihu-sim.py app.exe --cpu a9 --tap 1,200,480 --shot 2,out.png --exit-after 3
 ```
 
-## ihu-aa-sim.py: Android Auto
-
-![The make-believe phone in full screen and in the small view, and a page of the app](../images/aa-sim.png)
-
-Runs [Android Auto+](https://github.com/aaayd/SensusAndroidAutoPlus), an app by aaayd, from a clone of its source. It has been tried with the versions 1.2.0 to 1.6.0-beta. It needs `clang`, for sound `pw-cat` (PipeWire), and for a phone on a cable `adb`.
-
-```sh
-git clone -b beta https://github.com/aaayd/SensusAndroidAutoPlus reference/SensusAndroidAutoPlus
-sim/ihu-aa-sim.py                      # a make-believe phone, which shows where it is touched
-sim/ihu-aa-sim.py --phone              # your phone, on a USB cable
-sim/ihu-aa-sim.py --phone 192.168.1.7  # your phone, over Wi-Fi
-sim/ihu-aa-sim.py --map always         # with the map for the driver display, in a second window
-```
-
-**This one emulates no ARM processor.** It builds the app's protocol code for the PC and does the rest itself:
-
-| Part | Here |
-|---|---|
-| Protocol and encryption (`core/`) | the app's own code, built for the PC |
-| Menu pages (`qml/`) | the app's own, in the PC's Qt 6 |
-| Video | decoded by FFmpeg on the PC |
-| Connection, sound, microphone, car, driver display (`src/`) | **imitated**: a mistake in the app's `src/` does not show here |
-
-**With a real phone:** in Android Auto's settings tap *Version* until it offers the developer mode, then choose *Start head unit server* in the menu. For a cable, allow USB debugging too.
-While the server runs, others in the same Wi-Fi can reach it, so stop it afterwards. The phone hears silence unless you add `--mic`.
-
-| Key | | Key | |
-|---|---|---|---|
-| F, T | full screen, tile | V | hold the voice button |
-| N, D | night, driving | Space, ← → | play or pause, song before and after |
-| R | the radio takes the sound, or gives it back | B | back |
-| S | save a picture of the window | Q | quit |
-
-`--test DIR` goes through all of it without a window and must end in `all passed`.
-
 ## The checks
 
-The tests of the apps use these. The first three also run alone, with a built package and an empty folder for the results; they print what is wrong, or nothing.
+The tests of the apps use these, through `ihu_app.py`, which is what an app's `tests/run.py` begins with. The first three also run alone, with a built package and an empty folder for the results; they print what is wrong, or nothing.
 
 | | Question |
 |---|---|
 | `ihu_loop.py` | Does the app stay out of the way after several starts that failed, so that it cannot restart the unit again and again? |
 | `ihu_trouble.py` | Does it go on, or end with a reason in its log, when memory, disk or drawing fails? |
 | `ihu_logs.py` | Does it keep its logs as the homebrew apps agreed to? |
-| `ihu_cover.py apps/slint-showcase` | Which lines does no test run? Takes about 7 minutes |
+| `ihu_cover.py APP-FOLDER` | Which lines does no test run? Takes about 7 minutes |
 
 ```sh
-sim/ihu_loop.py apps/slint-showcase/build/pkg /tmp/loop
+sim/ihu_loop.py ../sensus-stopwatch/build/pkg /tmp/loop
 ```
 
-An app can also bring a simulator of its own, built on the tile simulator: DIM Test did (tag `dim-test-0.1.0-beta`, `apps/dim-test/tests/dim_sim.py`), with a driver display.
+An app can also bring a simulator of its own, built on the tile simulator: DIM Test did, with a driver display (`sensus-slint`, tag `dim-test-0.1.0-beta`, `apps/dim-test/tests/dim_sim.py`).
 
 ## What they cannot show
 
