@@ -27,4 +27,4 @@ Other people's are as of 2026-12-27, from aaayd's store and the projects named: 
 | `0xD9` | Lichess | aaayd |
 | `0xDA` | Android Auto+ | aaayd |
 | `0xBC` | Jelly | [sensus-jelly](https://github.com/AYastrebov/sensus-jelly) |
-| `0xBD` | Boink | [sensus-boink](https://github.com/AYastrebov/sensus-boink) |
+| `0xBD` | Booboink | [sensus-boink](https://github.com/AYastrebov/sensus-boink) |
