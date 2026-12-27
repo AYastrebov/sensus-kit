@@ -154,7 +154,7 @@ The tests of the apps use these. The first three also run alone, with a built pa
 sim/ihu_loop.py apps/slint-showcase/build/pkg /tmp/loop
 ```
 
-An app can also bring a simulator of its own: `apps/dim-test/tests/dim_sim.py` adds a driver display to the tile simulator.
+An app can also bring a simulator of its own, built on the tile simulator: DIM Test did (tag `dim-test-0.1.0-beta`, `apps/dim-test/tests/dim_sim.py`), with a driver display.
 
 ## What they cannot show
 

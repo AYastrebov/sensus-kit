@@ -8,8 +8,6 @@ Apps in Rust + Slint for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 
 - `apps/slint-showcase`: the showcase, and the home of what all Rust apps share. `src/` and `ui/` are Rust and Slint, `host/` is the C++ Qt host, `app.conf` feeds the manifest.
 - `apps/stopwatch-tile`: a QML app. `qml/` is all of it; its `host/` is the showcase's without the drawing. **The smaller start for a new
   app.** It takes `qt51.h`, `qt.imports`, `rt64.c`, `guard.h`, `log.h`, `log.c` and `crash.c` from `slint-showcase/host`, so a change there needs both apps' tests.
-- `apps/dim-test`: draws a test pattern on the 12.3-inch driver display, on the layer of the navigation's map. No car has run it. Its `README.md` has what is known. It takes the same files from `slint-showcase/host` as the
-  stopwatch, and `tests/dim_sim.py` builds on `sim/ihu-tile-sim.py`, so a change to either needs its tests too.
 - `apps/files`: a file manager, QML with a Rust side without Slint (`src/`), MIT. **The start for a QML app that needs more than QML can do**: texts go both ways through `host/host.cpp`. No car has run it. Only `\UH*` and its own folder may ever be
   changed: `Rules` in `src/files.rs` decides that, and the tests `where_things_may_change` and `nothing_of_the_unit_is_touched` must stay. It takes the stopwatch's shared files and `src/unit.rs` from `slint-showcase`.
 - `apps/nes`: NES Player, GPL-2.0: QML, the shared host files, and the emulator `third_party/quicknes` (keep it unmodified) on a second thread that the sound output paces. No car has run it. It has no games and must never
@@ -37,7 +35,6 @@ Linux with clang, lld, llvm, make, rustup and uv; ImageMagick for icons. `rust-t
 make -C OpenIHU/sdk libs            # once per clone
 make -C apps/slint-showcase test    # builds, then scripted runs; must end in "100 of 100 passed", in about 4 min; needs internet; ONLY=gps for a part, SHARD=1/4 for a quarter
 make -C apps/stopwatch-tile test    # expect 8 PASS lines
-make -C apps/dim-test -j5 test      # expect 24 PASS lines, about 35 s
 make -C apps/files test             # expect 12 PASS lines, about a minute
 make -C apps/nes test               # expect 42 PASS lines, about a minute
 python3 tools/test.py               # after a change to tools, a Makefile, new-app.py or icons.py
@@ -68,7 +65,7 @@ A test must not depend on how fast the computer is: wait for what is on the scre
 - Logs follow the convention of aaayd's apps ([`docs/logging.md`](https://github.com/aaayd/SPAppstore/blob/main/docs/logging.md)): `\HDD3\homebrew\logs\<App>\view.log`, ten runs, the `====` line. `slint-showcase/host/log.c`
   does it, written anew: do not copy their `applog.h`, its licence does not fit our MIT host. The test `logs` (`sim/ihu_logs.py`) must pass in every app. Other apps can read these files and send them on: nothing private in a log.
 - `slint-showcase/host/crash.c` writes `[crash]` lines when the program fails, the other apps take it too. `showcase.exe+1fe2` there is address `10000 + 1fe2` in `build/showcase.map` of the same source (the tag). A `[crash]` line need not be the end: the unit's own code may mend its errors.
-- `PackageID` identifies an app: keep it for ever. Taken here: `0xB5` Slint Showcase, `0xB6` Stopwatch, `0xB9` DIM Test, `0xBA` Files, `0xBB` NES Player. A new app needs its own, from `0x50` to `0xFF`.
+- `PackageID` identifies an app: keep it for ever. Taken here: `0xB5` Slint Showcase, `0xB6` Stopwatch, `0xB9` DIM Test (dropped 2026-12-27, never to be used again: Lysview has it), `0xBA` Files, `0xBB` NES Player. A new app needs its own, from `0x50` to `0xFF`.
 - `IHU` in `app.conf` lists only versions with evidence. Now 3.2: other apps that start the same way run there.
 - Icons need a margin (62 of 84 pixels, 60 of 80, 126 of 176), or they cover the name in the car's menu. The top 179 pixels of the open
   tile get no touches: the app draws its logo and title there.
@@ -85,12 +82,12 @@ The source must match each published package (GPL), so a release is a tag here a
 
 1. Raise `Version` (a whole number; no update is offered without it) and `VersionName` in `app.conf`, and for the showcase `version` in `Cargo.toml`.
 2. `make test`, then commit, then `make dist` from the clean commit.
-3. Tag that commit `slint-showcase-<VersionName>`, `stopwatch-<VersionName>`, `files-<VersionName>`, `nes-<VersionName>` or `dim-test-<VersionName>` and push it with the tag. Never move a tag that has a published package.
+3. Tag that commit `slint-showcase-<VersionName>`, `stopwatch-<VersionName>`, `files-<VersionName>` or `nes-<VersionName>` and push it with the tag. Never move a tag that has a published package.
 4. Go on in `sensus-apps`: its `AGENTS.md` has the steps. It has copies of a few pictures.
 
 A new app also needs its ID in the rules above and a row in `README.md`.
 
 ## Licences
 
-The showcase is GPL-3.0-only, because it uses Slint under the GPL; its `host/`, the stopwatch, Files and DIM Test are MIT, so keep GPL code out of them. NES Player and QuickNES are GPL-2.0, which does not go with GPL-3.0: nothing of them into the showcase, the kit or `host/`. SensusDoom (GPL-2.0) and SPAppstore (noncommercial) may be
+The showcase is GPL-3.0-only, because it uses Slint under the GPL; its `host/`, the stopwatch and Files are MIT, so keep GPL code out of them. NES Player and QuickNES are GPL-2.0, which does not go with GPL-3.0: nothing of them into the showcase, the kit or `host/`. SensusDoom (GPL-2.0) and SPAppstore (noncommercial) may be
 read for facts, but their code cannot be copied in. After changing dependencies, `licences.py` rewrites `THIRD-PARTY.md`.
