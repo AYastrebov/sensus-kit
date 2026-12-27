@@ -20,10 +20,11 @@ jobs:
     container: registry.fedoraproject.org/fedora:45
     timeout-minutes: 20
     steps:
+      # the container has no git, and without it the checkout takes no submodule and makes no repository
+      - run: dnf -y -q install git && git config --global --add safe.directory '*'
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: ./.github/actions/setup
-      - run: dnf -y -q install git && git config --global --add safe.directory '*'
       - run: make -C OpenIHU/sdk libs
       - run: python3 tools/test.py
       - run: xvfb-run -a -s '-screen 0 1024x1200x24' tools/trial.py --keep
