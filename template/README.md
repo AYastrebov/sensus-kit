@@ -7,9 +7,10 @@
 > [!CAUTION]
 > Unofficial software can damage the head unit; you use this at your own risk. Do not use it while driving.
 
-## Installing
+## Install
 
-With [Homebrew](https://github.com/aaayd/SPAppstore) on the unit: **Repositories**, add `@OWNER@/sensus-apps`, switch its **Branch** to `beta`, then install **@NAME@** from **Apps**, parked.
+With [Homebrew](https://github.com/aaayd/SPAppstore) on the unit: **Repositories**, **Add repository**, type `@OWNER@/sensus-apps`, **Add**, then the **Branch** button under it and `beta`. Then **Apps**, **@NAME@**, **Install**, while parked.
+The package of each version is also on the [releases](../../releases) page, as the zip that Homebrew takes. [What changed in each version](CHANGELOG.md).
 
 ## Building
 
