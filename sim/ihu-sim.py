@@ -393,6 +393,9 @@ class Sim:
         return int(f is not None)
 
     def GetFileAttributesW(self, name, *_):
+        # the display driver tells which unit this is: --unit 3.0 has the SGX one, 3.2 the RGX one, none neither
+        driver = {'\\windows\\ddi_sgx.dll': '3.0', '\\windows\\ddi_rgx.dll': '3.2'}.get(self.wstr(name).lower())
+        if driver: return 0x80 if getattr(self.o, 'unit', '3.2') == driver else INVALID
         p = self.path(name)
         return 0x10 if p.is_dir() else 0x80 if p.exists() else INVALID
 

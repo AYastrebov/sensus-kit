@@ -103,6 +103,8 @@ Runs a native program without Qt, in a window of its own. The apps that use the 
 sim/ihu-sim.py app.exe --cpu a9 --tap 1,200,480 --shot 2,out.png --exit-after 3
 ```
 
+**Which unit.** `--unit 3.0` puts the display driver of an IHU 3.0 into `\\Windows`, `--unit none` neither driver; the default is a 3.2. An app's log names what it found, and leaves out the calls that were only read in a 3.2's firmware. The processor is another option: `--cpu a9` for a 3.0.
+
 **The clock.** The unit's seconds (`GetTickCount`, `--exit-after`, `--state 5,2`, `--shot`) leave out the time in which the computer gave the simulator no processor, read from `/proc/self/schedstat`. So "after 4 seconds" means the same when twenty simulators share two cores, as on GitHub, as on an idle computer; where that file is missing, it is plain time. A slower processor still does less in a second: leave a run some seconds after the last thing it checks.
 
 ## The checks

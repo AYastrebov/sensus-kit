@@ -72,6 +72,14 @@ def check(pkg, out):
         if got != {'view.log': 1010, 'view.1.log': 1000}: bad.append(f'without the shared folder, the app keeps {got} in its own')
         if len(list((root / 'UH1').glob('*.log'))) != 2: bad.append('without the shared folder, the stick gets no logs')
 
+    def unit():
+        """the log says which unit it is, by the display driver, and whether what was only read in a 3.2 is left out"""
+        for u, want in (('3.0', '[unit] IHU 3.0 (display driver SGX 1, RGX 0); what was only read in a 3.2 is left out'), ('3.2', '[unit] IHU 3.2, or 3.1 (display driver SGX 0, RGX 1)\r'),
+                        ('none', '[unit] not known (display driver SGX 0, RGX 0); what was only read in a 3.2 is left out')):
+            _, app = run(f'unit-{u}', 1000, '--unit', u)
+            f = app / 'view.log'
+            if not f.exists() or want not in f.read_bytes().decode('ascii', 'replace'): bad.append(f'unit {u}: the log has no {want.strip()!r}')
+
     def read():
         """another app reads the file at that moment: it cannot be moved, and nothing in it is lost"""
         run('read', 1000)
@@ -127,7 +135,7 @@ def check(pkg, out):
 
     with ThreadPoolExecutor(7) as pool:
         more = pool.submit(crash)
-        for f in [pool.submit(g) for g in (runs, stick, elsewhere, read, long, held)]: f.result()
+        for f in [pool.submit(g) for g in (runs, stick, elsewhere, unit, read, long, held)]: f.result()
         bad.extend(more.result())
     return bad
 

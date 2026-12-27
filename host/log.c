@@ -154,6 +154,7 @@ static void first_line(const wchar_t *program)
   put_line(w, n);
 }
 
+static void unit_look(const wchar_t *base);
 void log_start(const wchar_t *base, const wchar_t *app, const wchar_t *program)
 {
   name = app;
@@ -164,11 +165,40 @@ void log_start(const wchar_t *base, const wchar_t *app, const wchar_t *program)
     CreateDirectoryW(folder, 0);
     wsprintfW(folder, L"\\HDD3\\homebrew\\logs\\%s\\", app);
     wsprintfW(stem, L"%s%s", folder, program);
-    if (begin()) { first_line(program); return; }
+    if (begin()) { first_line(program); unit_look(base); return; }
   }
   wsprintfW(folder, L"%sdata\\", base);
   wsprintfW(stem, L"%s%s", folder, program);
   if (begin()) first_line(program);
+  unit_look(base);
+}
+
+/* ---- which unit ---- */
+
+static int kind, allowed;
+static wchar_t word[300];                                /* data\car-calls: the user's word that the calls of a 3.2 may be tried here */
+static void unit_look(const wchar_t *base)
+{
+  int sgx = GetFileAttributesW(L"\\Windows\\DDI_SGX.dll") != 0xffffffff, rgx = GetFileAttributesW(L"\\Windows\\DDI_RGX.dll") != 0xffffffff;
+  kind = sgx == rgx ? UNIT_UNKNOWN : sgx ? UNIT_30 : UNIT_32;
+  wsprintfW(word, L"%sdata\\car-calls", base);
+  allowed = GetFileAttributesW(word) != 0xffffffff;
+  app_log(L"[unit] %s (display driver SGX %d, RGX %d)%s", kind == UNIT_30 ? L"IHU 3.0" : kind == UNIT_32 ? L"IHU 3.2, or 3.1" : L"not known", sgx, rgx,
+          kind == UNIT_32 ? L"" : allowed ? L"; the user lets it try what was read in a 3.2" : L"; what was only read in a 3.2 is left out");
+}
+int unit_kind(void) { return kind; }
+int unit_car_calls(void) { return kind == UNIT_32 || allowed; }
+int unit_allow(int on)
+{
+  if (!word[0]) return 0;
+  if (on) {
+    HANDLE f = CreateFileW(word, GENERIC_WRITE, 0, 0, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, 0);
+    if (f == INVALID_HANDLE_VALUE) return 0;
+    CloseHandle(f);
+  } else if (!DeleteFileW(word) && GetFileAttributesW(word) != 0xffffffff) return 0;
+  allowed = on != 0;
+  app_log(L"[unit] the user %s what was read in a 3.2", on ? L"lets it try" : L"leaves out");
+  return 1;
 }
 
 void log_drop_held(void)

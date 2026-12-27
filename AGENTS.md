@@ -46,6 +46,7 @@ A test must not depend on how fast the computer is: wait for what is on the scre
 - Imports must exist on the unit. `ihu-check.py` runs in the build and refuses compiler helpers and relocations the unit lacks; **it cannot tell whether a name exists on a unit**: compare a new line in
   `host/qt.imports` or a new `GetProcAddressW` with a unit's export list.
 - `host/qt51.h` declares Qt 5.1.0 by hand. Check any addition against the 5.1.0 source: a wrong virtual order crashes only on the unit.
+- **Which unit:** `host/log.c` tells an IHU 3.0 from a 3.2 by the display driver (`\\Windows\\DDI_SGX.dll` or `DDI_RGX.dll`, as Homebrew does; a 3.1 counts as a 3.2, nobody has looked at one) and writes it as the log's second line. A call that was only read in a 3.2's firmware (car signals, the sound's owner, the night setting) is made only where `unit_car_calls()` says yes: on a 3.2's kind, or after the user's word (`unit_allow`). Resolve such a function at run time, never in `qt.imports`. The simulator plays the others with `--unit 3.0` and `--unit none`; `ihu_logs.py` checks the line.
 - No weak symbols: clang reads an undefined weak function through address 0 on this target, and the program ends. `ihu-slots.py` finds the moments an app has instead.
 - A program that fails a check is deleted by make. Keep `.DELETE_ON_ERROR:` and `ihu-a9-check.py` in `app.mk`.
 - `PackageID` identifies an app for ever: `ids.md`.

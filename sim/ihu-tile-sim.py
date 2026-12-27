@@ -559,7 +559,7 @@ class TileSim(S.Sim):
         if v in self.texts: print(f'sim: main.qml gets {self.cstr(name).decode()} {self.texts[v]}', flush=True); return 1
         name, v = self.cstr(name).decode(), self.r32(v)
         self.props[name] = v
-        if name.startswith(('back', 'trouble', 'asking', 'mouseOnly')): print(f'sim: main.qml gets {name} {v}')          # what the stopwatch had kept; why a game is not played; how fingers come
+        if name.startswith(('back', 'trouble', 'asking', 'mouseOnly', 'unit', 'carCalls')): print(f'sim: main.qml gets {name} {v}')          # what the stopwatch had kept; why a game is not played; how fingers come; which unit it is
         return 1
 
     def slots(self, obj):
@@ -1073,6 +1073,7 @@ def main():
                     'signal: only a C++ exception that somebody mends. mended: a wrong address that somebody mends, each time at another place; again: at the same one')
     ap.add_argument('--chatter', type=int, default=0, metavar='N', help='Qt has N long things to say')
     ap.add_argument('--uptime', type=float, default=600, help='seconds the unit has been on when the app starts')
+    ap.add_argument('--unit', choices=('3.0', '3.2', 'none'), default='3.2', help='which unit the app finds by the display driver in \\Windows; none: neither driver is there')
     ap.add_argument('--exit-after', type=float)
     ap.add_argument('--close-at', type=float, help='seconds after which Qt ends the app in good order; --exit-after ends it as a crash would')
     ap.add_argument('--root', default=HERE / 'root')
