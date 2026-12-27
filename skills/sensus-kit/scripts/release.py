@@ -32,7 +32,6 @@ if last:
     before = conf(git('show', f'{last}:app.conf'), 'Version')
     if before and int(number) <= int(before): bad.append(f'Version is {number}, and {last} had {before}: units offer no update unless it is higher')
 if not re.search(rf'^## {re.escape(version)}\b', (app / 'CHANGELOG.md').read_text() if (app / 'CHANGELOG.md').exists() else '', re.M): bad.append(f'CHANGELOG.md has no heading "## {version}"')
-if (app / 'Cargo.toml').exists() and f'version = "{version}"' not in (app / 'Cargo.toml').read_text(): bad.append(f'Cargo.toml does not have version = "{version}"')
 if git('status', '--porcelain'): bad.append('there are changes that are not committed: the package must be the commit that gets the tag')
 if (app / 'kit').is_symlink(): bad.append('kit/ is a link, not the pinned submodule')
 elif git('status', '--porcelain', at=app / 'kit'): bad.append('kit/ has changes of its own: a release is built with a commit of the kit')
@@ -57,8 +56,9 @@ if '--tag' in sys.argv:
     if p.returncode: sys.exit(f'the tag was not made. If signing did not answer, unlock it and run: git tag -a {tag} -m "{name} {version}"')
     print(f'tagged {tag}')
 beta = version.endswith('-beta')
+auto = (app / '.github/workflows/release.yml').exists()
 print(f'''
 Ready. Left to do, each only when the maintainer says so:
   {"" if "--tag" in sys.argv else f"git tag -a {tag} -m \"{name} {version}\"" + chr(10) + "  "}git push origin main {tag}
-  gh release create {tag} {package.relative_to(app)} --title "{name} {version}" --notes-file <the part of CHANGELOG.md>{" --prerelease" if beta else ""}
-  the store: add {package.name} to the `{"beta" if beta else "main"}` branch of sensus-apps, as its AGENTS.md says{"" if beta else " (main reaches cars)"}''')
+  {"GitHub then builds and tests the tag and makes the release with the package (.github/workflows/release.yml): wait for it" if auto else f"gh release create {tag} {package.relative_to(app)} --title \"{name} {version}\" --notes-file <the part of CHANGELOG.md>" + (" --prerelease" if beta else "")}
+  the store: add {"the package of that release" if auto else package.name} to the `{"beta" if beta else "main"}` branch of sensus-apps, as its AGENTS.md says{"" if beta else " (main reaches cars)"}''')

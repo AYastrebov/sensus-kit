@@ -45,7 +45,7 @@ move each app's pin: `git -C kit fetch && git -C kit checkout <commit> && git ad
 ## Versions, channels and a release
 
 - `VersionName` is `0.2.0-beta` while no car has run that version, and `0.2.0` as a new release after a good report. `Version` is a whole number that goes up every time: units compare only that.
-- The tag is `v<VersionName>` in the app's repository, with a GitHub release that carries the package; a beta is a pre-release. A tag that has a published package is never moved.
+- The tag is `v<VersionName>` in the app's repository. Pushing it makes GitHub build and test that commit and create the release with the package (`.github/workflows/release.yml`); a beta is a pre-release. The store gets that package, so that what cars install is what GitHub built from the tag. A tag that has a published package is never moved.
 - The store repository (`sensus-apps`) has the channels: branch `beta` for versions no car has confirmed, `main` for the others. **A push to its `main` reaches cars.**
 - `kit/skills/sensus-kit/scripts/release.py`, run in the app's repository, checks all of this, runs the tests, builds the package and prints what is left. It pushes nothing. Ask the person before a tag
   is pushed, a release is created, or a package goes to the store.

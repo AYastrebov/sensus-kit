@@ -1,0 +1,51 @@
+# The release of an app that pins this kit in kit/: its repository calls this when a tag v<VersionName> is pushed.
+# It builds and tests that commit, and makes the GitHub release with the package; a version that ends in -beta is a pre-release.
+#
+#   on: { push: { tags: ['v*'] } }
+#   jobs:
+#     release:
+#       permissions: { contents: write }
+#       uses: AYastrebov/sensus-kit/.github/workflows/release.yml@main
+#
+# It puts nothing in a store: that is a step by hand, in sensus-apps. A pass says nothing about a car.
+name: Release
+on:
+  workflow_call:
+permissions: { contents: write }
+defaults: { run: { shell: bash } }
+env: { LIBGL_ALWAYS_SOFTWARE: "1" }
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    # the maintainer's system: another clang may make another program
+    container: registry.fedoraproject.org/fedora:45
+    timeout-minutes: 30
+    steps:
+      # the container has no git, and without it the checkout takes no submodule and makes no repository
+      - run: dnf -y -q install git gh && git config --global --add safe.directory '*'
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with: { persist-credentials: false, submodules: true }
+      - name: The tag is the version of app.conf, and CHANGELOG.md has it
+        run: |
+          v=$(sed -n 's/^VersionName *= *\([^ ;]*\).*/\1/p' app.conf)
+          [ "v$v" = "$GITHUB_REF_NAME" ] || { echo "the tag $GITHUB_REF_NAME is not v$v, the VersionName of app.conf"; exit 1; }
+          awk -v h="## $v" 'index($0, "## ") == 1 { on = (index($0, h) == 1); next } on' CHANGELOG.md > notes.md
+          [ -s notes.md ] || { echo "CHANGELOG.md has nothing under ## $v"; exit 1; }
+          echo "NAME=$(sed -n 's/^ApplicationName *= *\([^;]*[^ ;]\).*/\1/p' app.conf)" >> "$GITHUB_ENV"
+          echo "VERSION=$v" >> "$GITHUB_ENV"
+      - uses: ./kit/.github/actions/setup
+      - run: make -C kit/OpenIHU/sdk libs
+      - run: xvfb-run -a -s '-screen 0 1024x1200x24' make test
+      - run: make dist
+      - name: The release
+        env: { GH_TOKEN: "${{ github.token }}" }
+        run: |
+          { echo; echo '| file | SHA-256 |'; echo '|---|---|'; sha256sum dist/*.zip build/pkg/*.exe | awk '{print "| " $2 " | " $1 " |"}'
+            echo; echo "Built by GitHub from this tag, with sensus-kit at $(git -C kit rev-parse --short HEAD)."; } >> notes.md
+          cat notes.md | tee -a "$GITHUB_STEP_SUMMARY"
+          case "$VERSION" in *-beta) pre=--prerelease ;; *) pre= ;; esac
+          gh release create "$GITHUB_REF_NAME" dist/*.zip --repo "$GITHUB_REPOSITORY" --title "$NAME $VERSION" --notes-file notes.md $pre
+      - if: failure()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: failed, path: build/test, retention-days: 7 }
