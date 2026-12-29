@@ -6,7 +6,7 @@ a simulator, and a script that starts a new app in a repository of its own. On L
 > [!CAUTION]
 > Unofficial software can permanently damage a head unit. You use this at your own risk, without any warranty. Use the apps only while parked.
 
-**State:** simulator only. The view program in `host/` is the one host of Stopwatch, Files and NES Player made into one; none of the three has run in a car on it yet.
+**State:** the view program in `host/` has run in one car, an IHU 3.2, in Files 0.1.2-beta and Booboink 0.2.0-beta. Stopwatch, NES Player and Jelly, on the same program, have run in the simulator only, and nothing here has run on a 3.0 or 3.1.
 Its forerunner, the host of Slint Showcase 0.1.0, ran in one car with an IHU 3.2.
 
 ## The apps that use it
@@ -16,6 +16,8 @@ Its forerunner, the host of Slint Showcase 0.1.0, ran in one car with an IHU 3.2
 | Stopwatch | [sensus-stopwatch](https://github.com/AYastrebov/sensus-stopwatch) | a page, and 150 lines that keep the time on the disk |
 | Files | [sensus-files](https://github.com/AYastrebov/sensus-files) | a page, and a Rust library that does all that touches files |
 | NES Player | [sensus-nes](https://github.com/AYastrebov/sensus-nes) | a page, an emulator on a second thread, sound, and its picture in OpenGL over the page |
+| Jelly | [sensus-jelly](https://github.com/AYastrebov/sensus-jelly) | a page, and a soft body on springs, drawn in OpenGL ES |
+| Booboink | [sensus-boink](https://github.com/AYastrebov/sensus-boink) | the same for two panels on a dress form; for adults |
 
 Each pins the kit as a git submodule in `kit/`, so a tag of an app always builds the same program. The packages for cars are in [sensus-apps](https://github.com/AYastrebov/sensus-apps).
 Apps in Rust with Slint, and their widgets, are in [sensus-slint](https://github.com/AYastrebov/sensus-slint).
