@@ -15,7 +15,7 @@ What every tile app for Volvo Sensus head units (IHU) shares: Windows CE 7 on AR
   the three checks that every app must pass. `ihu_look.py`, `ihu_cover.py`: for Slint apps. `sim/README.md` explains them for people: change it with their options.
 - `site/` and `tools/ihu-site.py` (MIT): the look and the maker of every app's landing page; `.github/workflows/pages.yml` puts it on GitHub Pages for an app. After a change, make the three apps' pages (`make -C ../sensus-files site KIT=$PWD`) and look at them.
 - `ids.md`: the PackageIDs in use. `new-app.py` adds to it.
-- `OpenIHU/sdk`: other people's code (x119/OpenIHU, MIT). Keep it unmodified.
+- `OpenIHU/sdk`: other people's code (x119/OpenIHU, MIT). Keep it unmodified, but for the one change it has: four `nop`s in the import stubs of `tools/ihu-genimports.py` and `tools/ihu-cxximports.py`, which `tools/ihu-cc.py` needs.
 
 ## Build and test
 
@@ -39,6 +39,9 @@ A test must not depend on how fast the computer is: wait for what is on the scre
 
 - Build for the Cortex-A9 of the IHU 3.0: it has no `sdiv`, `udiv` or `vfma`, and a program that uses them crashes there. `app.mk` sets the flags, `tools/ihu-a9-check.py` looks through the
   finished program; the tests run on both an A9 and an A15.
+- Our code is Thumb code, the unit's is ARM code, and the unit's kernel may come back from a call with condition bits of other Thumb code still set: up to four instructions of ours are then skipped.
+  So `tools/ihu-cc.py` compiles everything (`CC`, `CXX`, `RUST` in `app.mk`): four `nop`s after each call and at the start of each function; the SDK's import stubs have them too. `ihu-cc.py --check`
+  looks through the finished program, and the tests run with `--leftover`, where the simulator always leaves such bits: a program compiled without it shows nothing. Never compile an app's file with `clang` directly.
 - No background service (`ServiceProcessName`): the unit starts it at every boot, so a crash in it can restart the unit endlessly. `ihu-manifest.py` refuses one, and a second program in a package. Keep both checks.
 - `host/guard.h` keeps an app that Homebrew starts with the car from failing at every boot. It runs before Qt and the HMI in `ihu_main`: put nothing in front of it.
 - Logs follow the convention of aaayd's apps ([`docs/logging.md`](https://github.com/aaayd/SPAppstore/blob/main/docs/logging.md)): `\HDD3\homebrew\logs\<App>\view.log`, ten runs, the `====` line. `host/log.c`

@@ -99,10 +99,11 @@ def main():
     objs = []
     for dll, ret, name, alist in funcs:
         s = os.path.join(tmp, 'thk_%s.s' % name)
+        # four nops first: the unit's ARM code may call a stub (a slot of a class that is Qt's own function), and then the kit's tools/ihu-cc.py says why
         open(s, 'w').write('\n'.join([
             '.syntax unified', '.thumb', '.text',
             '.globl ihu_x_%s' % name, '.p2align 2', '.thumb_func', 'ihu_x_%s:' % name,
-            '  ldr.w r12, 1f', '  ldr.w pc, [r12]', '  .p2align 2', '1: .word __imp_%s' % name, '']))
+            *['  nop'] * 4, '  ldr.w r12, 1f', '  ldr.w pc, [r12]', '  .p2align 2', '1: .word __imp_%s' % name, '']))
         ob = s[:-2] + '.o'
         subprocess.check_call(['clang', '--target=thumbv7-pc-windows-msvc', '-c', s, '-o', ob])
         objs.append(ob)

@@ -28,12 +28,17 @@ QT      := build/lib
 PKG     := build/pkg
 include $(IHU_SDK)/sdk.mk
 .DEFAULT_GOAL := pkg
+# our code with four nops wherever the unit's system can hand over to it: a fault in its kernel (tools/ihu-cc.py)
+SAFE    := python3 $(KIT)/tools/ihu-cc.py
+CC      := $(SAFE) clang
+CXX     := $(SAFE) clang++
 # a program that fails a check must not lie there as if it were good
 .DELETE_ON_ERROR:
 # The IHU 3.0 has a Cortex-A9: no divide instruction, no fused multiply-add. A program for the 3.2's A15 crashes there.
 IHU_CFLAGS := $(subst cortex-a15,cortex-a9,$(subst vfpv4-d16,vfpv3-d16,$(IHU_CFLAGS)))
 ifneq ($(wildcard Cargo.toml),)
-RUST    := target/armv7-ihu-ce7/release/$(PROGRAM).lib
+RUST_LIB := target/armv7-ihu-ce7/release/$(PROGRAM).lib
+RUST    := build/$(PROGRAM)-rust.lib
 CRT     ?= start
 endif
 # crt0 is OpenIHU's start with its memcpy and memset; start is ours without them, for an app whose Rust or C brings faster ones
@@ -53,25 +58,27 @@ pkg: $(EXE) $(QML) $(wildcard icons/*.png) app.conf LICENSE THIRD-PARTY.md
 	python3 $(KIT)/tools/ihu-manifest.py app.conf $(PKG)
 build/slots.inc: $(wildcard host/page.def) $(OWN_SRC) $(wildcard src/*.rs) $(KIT)/tools/ihu-slots.py | build
 	python3 $(KIT)/tools/ihu-slots.py host/page.def $@ $(OWN_SRC) $(wildcard src/*.rs)
-build/tile.o: $(KIT)/host/tile.cpp build/slots.inc $(wildcard $(KIT)/host/*.h) app.conf Makefile $(KIT)/app.mk | build
-	clang++ $(IHU_CFLAGS) $(IDENTITY) -I$(KIT)/host -Ibuild $(CXX_FLAGS) -c $< -o $@
-build/own/%.c.o: host/%.c $(wildcard host/*.h $(KIT)/host/*.h) app.conf Makefile $(KIT)/app.mk | build
+build/tile.o: $(KIT)/host/tile.cpp build/slots.inc $(wildcard $(KIT)/host/*.h) app.conf Makefile $(KIT)/app.mk $(KIT)/tools/ihu-cc.py | build
+	$(CXX) $(IHU_CFLAGS) $(IDENTITY) -I$(KIT)/host -Ibuild $(CXX_FLAGS) -c $< -o $@
+build/own/%.c.o: host/%.c $(wildcard host/*.h $(KIT)/host/*.h) app.conf Makefile $(KIT)/app.mk $(KIT)/tools/ihu-cc.py | build
 	$(CC) $(IHU_CFLAGS) $(IDENTITY) -I$(KIT)/host $(OWN_CFLAGS) -c $< -o $@
-build/own/%.cpp.o: host/%.cpp $(wildcard host/*.h $(KIT)/host/*.h) app.conf Makefile $(KIT)/app.mk | build
-	clang++ $(IHU_CFLAGS) $(IDENTITY) -I$(KIT)/host $(CXX_FLAGS) $(OWN_CFLAGS) -c $< -o $@
-build/%.o: $(KIT)/host/%.c $(KIT)/host/log.h Makefile $(KIT)/app.mk | build
+build/own/%.cpp.o: host/%.cpp $(wildcard host/*.h $(KIT)/host/*.h) app.conf Makefile $(KIT)/app.mk $(KIT)/tools/ihu-cc.py | build
+	$(CXX) $(IHU_CFLAGS) $(IDENTITY) -I$(KIT)/host $(CXX_FLAGS) $(OWN_CFLAGS) -c $< -o $@
+build/%.o: $(KIT)/host/%.c $(KIT)/host/log.h Makefile $(KIT)/app.mk $(KIT)/tools/ihu-cc.py | build
 	$(CC) $(IHU_CFLAGS) -c $< -o $@
-build/%.o: $(IHU_SDK)/crt/%.c Makefile | build
+build/%.o: $(IHU_SDK)/crt/%.c Makefile $(KIT)/tools/ihu-cc.py | build
 	$(CC) $(IHU_CFLAGS) -c $< -o $@
 build/entry.o: $(IHU_SDK)/crt/entry.s | build
 	$(CC) --target=thumbv7-pc-windows-msvc -c $< -o $@
 build: ; mkdir -p build/own
-$(IHU_SDK)/lib/coredll.lib:
+$(IHU_SDK)/lib/coredll.lib: $(IHU_SDK)/tools/ihu-genimports.py $(IHU_SDK)/tools/ihu-cxximports.py
 	$(MAKE) -C $(IHU_SDK) libs
-$(QT)/libihu_qt.a: $(KIT)/host/qt.imports | build
+$(QT)/libihu_qt.a: $(KIT)/host/qt.imports $(IHU_SDK)/tools/ihu-cxximports.py | build
 	python3 $(IHU_SDK)/tools/ihu-cxximports.py $< --lib $(QT) --tmp build/imports
 ifdef RUST
-$(RUST): $(KIT)/rust/rustflags.py $(wildcard src/*.rs $(KIT)/rust/*.rs) Cargo.toml Cargo.lock $(wildcard armv7-ihu-ce7.json .cargo/config.toml)
+$(RUST): $(RUST_LIB) $(KIT)/tools/ihu-cc.py | build
+	$(SAFE) --rust $< $@
+$(RUST_LIB): $(KIT)/rust/rustflags.py $(wildcard src/*.rs $(KIT)/rust/*.rs) Cargo.toml Cargo.lock $(wildcard armv7-ihu-ce7.json .cargo/config.toml)
 	CARGO_ENCODED_RUSTFLAGS="$$(python3 $(KIT)/rust/rustflags.py)" cargo build --release
 endif
 $(EXE): $(OBJ) $(RUST) $(QT)/libihu_qt.a $(IHU_SDK)/lib/coredll.lib
@@ -81,6 +88,7 @@ $(EXE): $(OBJ) $(RUST) $(QT)/libihu_qt.a $(IHU_SDK)/lib/coredll.lib
 	python3 $(IHU_SDK)/tools/ihu-cefix.py $@
 	python3 $(IHU_SDK)/tools/ihu-check.py $@
 	python3 $(KIT)/tools/ihu-a9-check.py $@
+	$(SAFE) --check $@
 run: pkg
 	$(KIT)/sim/ihu-tile-sim.py $(EXE:build/%=$(PKG)/%) --id $(PACKAGE)
 test: pkg

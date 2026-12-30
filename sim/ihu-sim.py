@@ -243,12 +243,21 @@ class Sim:
             elif ret is not None:
                 uc.reg_write(A.UC_ARM_REG_R0, int(ret) & U32)
             uc.reg_write(A.UC_ARM_REG_R12, lr)
+            if getattr(self.o, 'leftover', False): self.leave_bits(uc)
         except GuestExit as e:
             self.exit_code = e.args[0]
             uc.emu_stop()
         except Exception as e:
             self.error = f'{name}: {type(e).__name__}: {e} (called from {lr:#x})'
             uc.emu_stop()
+
+    LEFT = 0x01, 0x0F, 0x1F, 0x11, 0x2F, 0x3F, 0xAF, 0xBF, 0x05, 0x15       # ITSTATE: four instructions on eq, ne, cs, cc, ge or lt
+    left = 0
+    def leave_bits(self, uc):
+        """The unit's kernel may come back with the condition bits of other Thumb code still set (tools/ihu-cc.py): here it always does."""
+        self.left += 1
+        it = self.LEFT[self.left % len(self.LEFT)]
+        uc.reg_write(A.UC_ARM_REG_CPSR, uc.reg_read(A.UC_ARM_REG_CPSR) & ~0x0600FC00 | (it & 3) << 25 | it >> 2 << 10)
 
     def call_guest(self, fn, *a):
         self.jump = (fn, a)

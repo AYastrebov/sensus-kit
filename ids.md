@@ -17,6 +17,7 @@ Other people's are as of 2026-12-27, from aaayd's store and the projects named: 
 | `0xB9` | Lysview | Zephyre195. Our DIM Test had it until it was dropped on 2026-12-27 |
 | `0xBA` | Files | [sensus-files](https://github.com/AYastrebov/sensus-files) |
 | `0xBB` | NES Player | [sensus-nes](https://github.com/AYastrebov/sensus-nes) |
+| `0xBF` | Gamepad | not published |
 | `0xC1` | Homebrew | aaayd |
 | `0xD0` | Doom | aaayd |
 | `0xD1` | OpenIHU Diagnostics | x119 |

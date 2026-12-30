@@ -52,7 +52,7 @@ class App:
         self.data(name).mkdir(parents=True, exist_ok=True)
         (root / 'UH1').mkdir(exist_ok=True)
         if before: before(root)
-        try: p = subprocess.run([str(SIM), str(self.exe), '--id', hex(self.id), '--root', str(root), *args.split()], capture_output=True, text=True, timeout=timeout)
+        try: p = subprocess.run([str(SIM), str(self.exe), '--id', hex(self.id), '--root', str(root), '--leftover', *args.split()], capture_output=True, text=True, timeout=timeout)
         except subprocess.TimeoutExpired: return '', ['it hangs'], root
         log = p.stdout + p.stderr
         with (self.out / name / 'log.txt').open('a') as f: f.write(log)

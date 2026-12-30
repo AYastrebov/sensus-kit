@@ -76,6 +76,7 @@ Times are in seconds after the start. States: 2 hidden, 3 open tile, 4 full scre
 | `--tap T,X,Y`, `--drag`, `--hold` | a finger |
 | `--state T,2\|3\|4` | the HMI hides the app, opens the tile, gives the full screen |
 | `--net unit\|blocked\|offline\|wrong\|silent\|slow\|cut` ... | the internet connection |
+| `--leftover` | each return from the system leaves condition bits behind, as the unit's kernel may; the tests always use it (`tools/ihu-cc.py` says why) |
 | `--fail memory\|disk\|full\|thread\|paint` ... | something of the unit fails |
 | `--crash T,read\|jump\|thread` ... | an error in the program |
 | `--gps LAT,LON`, `--car drives\|sets-off\|night\|radio` ... | the position and the car: it drives, sets off later, it is night, the radio takes the sound back |

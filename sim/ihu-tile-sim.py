@@ -616,8 +616,9 @@ class TileSim(S.Sim):
         return out, call
 
     def find_meta(self, fn):
-        """metaObject() only returns a constant: read it from its code ([push, mov;] ldr r0, [pc, #n]; return)"""
+        """metaObject() only returns a constant: read it from its code ([nops of ihu-cc.py; push, mov;] ldr r0, [pc, #n]; return)"""
         a = fn & ~1
+        while self.rd(a, 2) == b'\x00\xbf': a += 2
         if self.rd(a, 2) == b'\x2d\xe9':
             a += 6
         op = struct.unpack('<H', self.rd(a, 2))[0]
@@ -1110,6 +1111,7 @@ def main():
     ap.add_argument('--root', default=HERE / 'root')
     ap.add_argument('--sdk', default=HERE.parent / 'OpenIHU/sdk')
     ap.add_argument('--cpu', choices=('a9', 'a15'), default='a9', help='a9 is the IHU 3.0 and the stricter one, a15 the 3.2')
+    ap.add_argument('--leftover', action='store_true', help='each return from the system leaves condition bits behind, as the unit\'s kernel may: an app that ihu-cc.py did not compile fails')
     ap.add_argument('--trace', action='store_true')
     o = ap.parse_args()
     o.screen, o.args = (S.W, S.H), f'0x00000004 0x{o.id:08x} "" "" 0:3:1:0:0x0a:2'

@@ -45,10 +45,10 @@ For a coding agent, `skills/sensus-kit` is the skill that does this and says how
 | `app.mk` | The build of an app: its own Makefile is two lines. MIT |
 | `template/` | The app that `new-app.py` starts from. MIT |
 | `sim/` | The simulators: the real ARM program runs against stand-ins for Qt and the unit. [`sim/README.md`](sim/README.md) explains them. `ihu_app.py` is what an app's tests begin with |
-| `tools/` | The manifest, the icons, the check for the IHU 3.0's processor, `ihu-slots.py` (MIT), and the kit's tests |
+| `tools/` | The manifest, the icons, the check for the IHU 3.0's processor, `ihu-cc.py` (compiles with room for a fault of the unit's kernel), `ihu-slots.py` (MIT), and the kit's tests |
 | `site/`, `tools/ihu-site.py` | The landing page of an app, made from its `app.conf` and `site/page.json`; `.github/workflows/pages.yml` serves it with GitHub Pages. MIT, fonts under the OFL |
 | `skills/sensus-kit/` | The skill, with `new-app.py` and `release.py` |
-| `OpenIHU/sdk` | Start-up code, headers and import libraries from [x119/OpenIHU](https://github.com/x119/OpenIHU) (MIT), unmodified |
+| `OpenIHU/sdk` | Start-up code, headers and import libraries from [x119/OpenIHU](https://github.com/x119/OpenIHU) (MIT), unmodified but for four `nop`s in the import stubs (`tools/ihu-genimports.py`, `tools/ihu-cxximports.py`) |
 
 ## Tests
 

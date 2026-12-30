@@ -26,8 +26,9 @@ for dll, names in groups.items():
     subprocess.check_call(['llvm-dlltool', '-m', 'arm', '-d', d, '-l', lib]); libs.append(lib)
     for i, n in enumerate(names):
         s = os.path.join(tmp, '%s_%d.s' % (dll, i))
+        # four nops first: the unit's ARM code may call a stub (a slot of a class that is Qt's own function), and then the kit's tools/ihu-cc.py says why
         open(s, 'w').write('\n'.join(['.syntax unified', '.thumb', '.text', '.globl "%s"' % n, '.p2align 2',
-            '.thumb_func', '"%s":' % n, '  ldr.w r12, 1f', '  ldr.w pc, [r12]', '  .p2align 2',
+            '.thumb_func', '"%s":' % n, *['  nop'] * 4, '  ldr.w r12, 1f', '  ldr.w pc, [r12]', '  .p2align 2',
             '1: .word "__imp_%s"' % n, '']))
         ob = s[:-2] + '.o'
         subprocess.check_call(['clang', '--target=thumbv7-pc-windows-msvc', '-c', s, '-o', ob]); objs.append(ob)

@@ -12,7 +12,7 @@ import tempfile
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
-GOOD = dict(PackageID='0xBF', PartNumber='99000191AA', ApplicationName='Fuel Log', ViewProcess='fuel.exe', Version='7', VersionName='0.1.0-beta', Author='Someone', Summary='Beta. Fünf', IHU='3.1 3.2')
+GOOD = dict(PackageID='0xC0', PartNumber='99000191AA', ApplicationName='Fuel Log', ViewProcess='fuel.exe', Version='7', VersionName='0.1.0-beta', Author='Someone', Summary='Beta. Fünf', IHU='3.1 3.2')
 bad, tmp = {}, Path(tempfile.mkdtemp())
 
 
@@ -41,7 +41,7 @@ def manifests():
     raw = (d / 'ManifestFile.ini').read_bytes() if code == 0 else b''
     check('manifest: a good one', code == 0, said)
     t = raw.decode('utf-16') if raw else ''
-    want = ['PackageID = 0x000000BF', 'PartNumber = "99000191AA"', 'ViewProcessName = "fuel.exe"', 'ApplicationVersion = 7', 'AppStatus = "Debug"', 'AppIcon = "tile.png"', 'BuildVersion = "v0.1.0-beta"']
+    want = ['PackageID = 0x000000C0', 'PartNumber = "99000191AA"', 'ViewProcessName = "fuel.exe"', 'ApplicationVersion = 7', 'AppStatus = "Debug"', 'AppIcon = "tile.png"', 'BuildVersion = "v0.1.0-beta"']
     check('manifest: the start rules', raw[:2] == b'\xff\xfe' and '\r' not in t and 'service' not in t.lower() and all(w + '\n' in t for w in want), t[:900])
     store = json.loads((d / 'store.json').read_text(encoding='utf-8'))
     check('manifest: the store entry', store == {'version': '0.1.0-beta', 'summary': 'Beta. Fünf', 'author': 'Someone', 'ihu': ['3.1', '3.2']}, store)
@@ -92,7 +92,7 @@ def usb():
     pack = lambda d, *a: tool(ROOT / 'tools/ihu-usb-pack.py', d, tmp / 'out.vbf', '--version', 'AB', *a)
     d = package('usb')[0]
     code, out = pack(d)
-    check('usb: a good one', code == 0 and re.search(r'HDD3\\Qt\\0x000000BF\\app\\qml\\main.qml', out) and b'AB' in (tmp / 'out.vbf').read_bytes()[:600], out)
+    check('usb: a good one', code == 0 and re.search(r'HDD3\\Qt\\0x000000C0\\app\\qml\\main.qml', out) and b'AB' in (tmp / 'out.vbf').read_bytes()[:600], out)
     m = d / 'ManifestFile.ini'
     raw = m.read_bytes()
     (tmp / 'out.vbf').unlink()
@@ -148,20 +148,20 @@ def new_app():
     shutil.copytree(ROOT, kit, ignore=shutil.ignore_patterns('build', 'target', 'dist', '__pycache__', 'lib'), symlinks=True)
     make = lambda *a: tool(kit / 'skills/sensus-kit/scripts/new-app.py', *a)
     made = lambda: sorted(p.name for p in tmp.glob('sensus-*'))
-    for name, said, args in [('no author', 'required', ('Fuel Log', '--id', '0xBF')), ("another app's ID", 'taken by Homebrew', ('Fuel Log', '--id', '0xC1', '--author', 'A')),
+    for name, said, args in [('no author', 'required', ('Fuel Log', '--id', '0xC0')), ("another app's ID", 'taken by Homebrew', ('Fuel Log', '--id', '0xC1', '--author', 'A')),
                              ('an ID of ours', 'taken by Stopwatch', ('Fuel Log', '--id', '0xB6', '--author', 'A')), ('an ID out of range', '0x50 to 0xFF', ('Fuel Log', '--id', '0x40', '--author', 'A')),
-                             ('a name with signs', 'the name', ('Fuel/Log', '--id', '0xBF', '--author', 'A'))]:
+                             ('a name with signs', 'the name', ('Fuel/Log', '--id', '0xC0', '--author', 'A'))]:
         code, out = make(*args)
         check(f'new-app refuses {name}', code and said in out and made() == ['sensus-kit'], out)
-    code, out = make('Fuel Log', '--id', '0xBF', '--author', 'Someone', '--summary', 'Counts litres')
+    code, out = make('Fuel Log', '--id', '0xC0', '--author', 'Someone', '--summary', 'Counts litres')
     check('new-app: makes one', code == 0 and 'still names' not in out, out)
     if code: return
     app = tmp / 'sensus-fuel-log'
     read = lambda f: (app / f).read_text(encoding='utf-8')
-    check('new-app: its names', all(t in read(f) for f, t in [('app.conf', 'ViewProcess     = fuellog.exe'), ('app.conf', '0x000000BF'), ('app.conf', 'PartNumber      = 99000191AA'), ('app.conf', 'Someone'),
+    check('new-app: its names', all(t in read(f) for f, t in [('app.conf', 'ViewProcess     = fuellog.exe'), ('app.conf', '0x000000C0'), ('app.conf', 'PartNumber      = 99000192AA'), ('app.conf', 'Someone'),
                                                              ('README.md', '# Fuel Log for the Sensus'), ('README.md', 'Counts litres.'), ('qml/main.qml', 'text: "Fuel Log"'), ('LICENSE', 'Someone'),
                                                              ('.github/workflows/tests.yml', 'Someone/sensus-kit/.github/workflows/app.yml'), ('.gitmodules', 'path = kit')]), out)
-    check('new-app: the ID is in the list', '| `0xBF` | Fuel Log | [sensus-fuel-log]' in (kit / 'ids.md').read_text())
+    check('new-app: the ID is in the list', '| `0xC0` | Fuel Log | [sensus-fuel-log]' in (kit / 'ids.md').read_text())
     staged = subprocess.run(['git', '-C', str(app), 'status', '--porcelain'], capture_output=True, text=True).stdout
     check('new-app: a repository with all of it staged, the kit as its submodule, and no commit', 'A  kit\n' in staged and 'A  qml/main.qml' in staged and '??' not in staged, staged)
     for f in ('app_pane', 'icon', 'mini', 'tile'):
@@ -171,10 +171,41 @@ def new_app():
         check(f'icons: {f} has its margin', (w, h) == (want[0],) * 2 and max(iw, ih) == want[1], size)
     code, out = make('Fuel Log', '--id', '0xC2', '--author', 'A')
     check('new-app refuses a folder that is there', code and 'exists' in out, out)
-    code, out = make('Fuel Book', '--id', '0xBF', '--author', 'A')
+    code, out = make('Fuel Book', '--id', '0xC0', '--author', 'A')
     check('new-app refuses the ID it has just given', code and 'taken by Fuel Log' in out, out)
 
 
-try: manifests(); a9(); usb(); slots(); new_app()
+def cc():
+    """ihu-cc.py: four nops wherever the system can hand over to our code"""
+    F = '--target=thumbv7-pc-windows-msvc -mcpu=cortex-a9 -mthumb -mno-movt -O2 -ffreestanding'.split()
+    def code(text, name='t.c', compiler='clang'):
+        (tmp / name).write_text(text)
+        n, out = tool(ROOT / 'tools/ihu-cc.py', compiler, *F, '-c', tmp / name, '-o', tmp / 'cc.o')
+        if n: return n, out
+        d = subprocess.run(['llvm-objdump', '-dr', '--no-show-raw-insn', '--no-leading-addr', tmp / 'cc.o'], capture_output=True, text=True).stdout
+        return 0, [ln.split('@')[0].strip().split('\t')[0] if not ln.startswith('<') else ln for ln in d.splitlines() if ln.strip() and 'IMAGE_REL' not in ln]
+    four = ['nop'] * 4
+    n, c = code('int g(int); extern int (*p)(int);\nint f(int a) { return a > 3 ? p(a) + 1 : g(a) * 2; }\n')
+    check('cc: at the start of a function', not n and c[c.index('<f>:') + 1:][:4] == four, c)
+    calls = [k for k, x in enumerate(c) if x in ('bl', 'blx')]
+    check('cc: after each call', not n and len(calls) == 2 and all(c[k + 1:k + 5] == four for k in calls), c)
+    many = 'int g(int);\nint f(int a, int b) { switch (a) {\n' + ''.join(f'case {i}: b += g(b ^ {i * 7919 + 70001}); b *= g(b + {i}); break;\n' for i in range(60)) + '} return b; }\n'
+    n, c = code(many)
+    check('cc: a jump table grows with the code', not n and 'tbb' not in c and 'tbh' in c, c)
+    far = 'float g(float);\nfloat f(float a) {\n' + ''.join(f'a = g(a * {i}.37f) + {i}.11f;\n' for i in range(400)) + 'return a; }\n'
+    n, c = code(far)
+    check('cc: constants that went out of reach', not n, c)
+    # the finished program: a class of ours that keeps a function's address, once as clang alone makes it
+    (tmp / 'v.c').write_text('int f(int a) { return a + 1; }\nint (*table[])(int) = { f };\nint start(int a) { return table[a](a); }\n')
+    for name, compiler in (('refuses a program without them', ('clang',)), ('a good program', (sys.executable, ROOT / 'tools/ihu-cc.py', 'clang'))):
+        subprocess.run([*map(str, compiler), *F, '-c', str(tmp / 'v.c'), '-o', str(tmp / 'v.o')], check=True)
+        subprocess.run(['lld-link', '/machine:arm', '/subsystem:windows', '/entry:start', '/nodefaultlib', '/base:0x10000', '/fixed:no', f'/out:{tmp / "v.exe"}', str(tmp / 'v.o')], check=True, capture_output=True)
+        n, out = tool(ROOT / 'tools/ihu-cc.py', '--check', tmp / 'v.exe')
+        check(f'cc: {name}', bool(n) == (compiler == ('clang',)), out)
+    n, c = code('int f( {')
+    check('cc: an error of the compiler is one', n and 'error' in str(c), c)
+
+
+try: manifests(); a9(); cc(); usb(); slots(); new_app()
 finally: shutil.rmtree(tmp, ignore_errors=True)
 sys.exit(bool(bad))
