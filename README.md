@@ -33,6 +33,7 @@ Linux with clang, lld, llvm, make and uv; ImageMagick for icons; rustup only for
     make run                                    # in the simulator, by hand
 
 That is a repository beside the kit, with a page (`qml/main.qml`), a small program part (`host/`), tests, a README and the kit pinned in `kit/`. `ids.md` lists the PackageIDs in use.
+[`docs/design.md`](docs/design.md) has the design guidelines: how an app looks like the unit's own.
 For a coding agent, `skills/sensus-kit` is the skill that does this and says how to go on.
 
 ## What is in it

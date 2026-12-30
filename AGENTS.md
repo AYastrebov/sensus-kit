@@ -15,6 +15,7 @@ What every tile app for Volvo Sensus head units (IHU) shares: Windows CE 7 on AR
 - `sim/ihu-tile-sim.py`: runs the real ARM program against stand-ins for Qt and the HMI. `ihu_app.py`: what an app's `tests/run.py` begins with. `ihu_logs.py`, `ihu_loop.py`, `ihu_trouble.py`:
   the three checks that every app must pass. `ihu_look.py`, `ihu_cover.py`: for Slint apps. `sim/README.md` explains them for people: change it with their options.
 - `site/` and `tools/ihu-site.py` (MIT): the look and the maker of every app's landing page; `.github/workflows/pages.yml` puts it on GitHub Pages for an app. After a change, make the three apps' pages (`make -C ../sensus-files site KIT=$PWD`) and look at them.
+- `docs/design.md`: how an app looks: colours, sizes, parts, icons, after the unit's own screens. Read it before you make or change a page.
 - `ids.md`: the PackageIDs in use. `new-app.py` adds to it.
 - `OpenIHU/sdk`: other people's code (x119/OpenIHU, MIT). Keep it unmodified, but for the one change it has: four `nop`s in the import stubs of `tools/ihu-genimports.py` and `tools/ihu-cxximports.py`, which `tools/ihu-cc.py` needs.
 
