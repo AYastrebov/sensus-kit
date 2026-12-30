@@ -205,7 +205,7 @@ pub(crate) unsafe fn text(p: *const u16) -> Vec<u16> { let mut n = 0; while *p.a
 pub fn own() -> Vec<u16> { let mut p = unsafe { text(tile_base()) }; p.extend("data\\".encode_utf16()); p }
 
 unsafe fn own_file(name: *const u16) -> Vec<u16> { let mut p = own(); p.extend(text(name)); p }
-/// For unit.rs, which has them from the host in an app without this crate. 1 if all of it is written
+/// For unit.rs, which gets them from here and not by name, so that a test on the PC can bring its own. 1 if all of it is written
 #[no_mangle] unsafe extern "C" fn host_write(name: *const u16, bytes: *const u8, n: u32) -> i32 {
     let written = File::replace(&own_file(name)).and_then(|mut f| f.write(if n > 0 { core::slice::from_raw_parts(bytes, n as usize) } else { &[] }).and(f.finish(0)));
     if let Err(e) = written { crate::log(&alloc::format!("not saved: error {e}")) }

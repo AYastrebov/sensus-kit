@@ -11,7 +11,7 @@ What every tile app for Volvo Sensus head units (IHU) shares: Windows CE 7 on AR
 - `host/qt51.h`, `qt.imports`: Qt 5.1.0 declared by hand, and the names taken from the unit's DLLs.
 - `app.mk`: the build of every app. `template/`: the app that `skills/sensus-kit/scripts/new-app.py` copies; with `--rust`, `template-rust/` over it. `qml/`: shared page parts; an app's own file of the same name replaces one.
 - `rust/`: the crate `sensus`, for an app written in Rust with a QML page: `app.rs` (the trait `App`, the macro `app!`), `page.rs`, `disk.rs`, `unit.rs`, `sound.rs`, `ask.rs`, `lock.rs`, `heap.rs` (the feature `pool`), and in `lib.rs` the log and the panic. `sensus-files` is the
-  small example, `sensus-volvamp` the large one. `sensus-slint` does not have the crate yet and takes `unit.rs` by its path: it must go on compiling alone, with `host_read` and `host_write` from its host. `rust/rustflags.py`: the flags.
+  small example, `sensus-volvamp` the large one. `sensus-slint` has the crate under a host of its own, without `app!`, `page`, `sound` and `ask`; its test compiles `unit.rs` alone on the PC, with stand-ins for `host_read` and `host_write`: keep that possible. `rust/rustflags.py`: the flags.
 - `host/car/`, with `host/car.h`: the car's music output, the driver display, and `may_ask` for calls that nobody has tried on a unit. `app.mk` makes a library of it, so an app that calls none of it has none of it in its program.
 - `sim/ihu-tile-sim.py`: runs the real ARM program against stand-ins for Qt and the HMI. `ihu_app.py`: what an app's `tests/run.py` begins with. `ihu_logs.py`, `ihu_loop.py`, `ihu_trouble.py`:
   the three checks that every app must pass. `ihu_look.py`, `ihu_cover.py`: for Slint apps. `sim/README.md` explains them for people: change it with their options.
@@ -57,7 +57,7 @@ A test must not depend on how fast the computer is: wait for what is on the scre
 - **Which unit:** `host/log.c` tells an IHU 3.0 from a 3.2 by the display driver (`\\Windows\\DDI_SGX.dll` or `DDI_RGX.dll`, as Homebrew does; a 3.1 counts as a 3.2, nobody has looked at one) and writes it as the log's second line. A call that was only read in a 3.2's firmware (car signals, the sound's owner, the driver display, the night setting) is made only where `unit_car_calls()` says yes: on a 3.2's kind, or after the user's word (`unit_allow`). Resolve such a function at run time, never in `qt.imports`. The simulator plays the others with `--unit 3.0` and `--unit none`; `ihu_logs.py` checks the line.
 - Rust is one program, made with LTO: `lto = true` and `crate-type = ["staticlib"]` alone, or Cargo leaves LTO out without a word. With `+no-movt` LLVM reads a `static` of another crate as if its value were its address;
   `rustflags.py` has the flag against that, and `ihu-cc.py --rust` refuses a library in parts.
-- `KIT=` brings the crate `sensus` along (`paths` of Cargo), but not a `unit.rs` that an app takes by its path. The crate's version and dependencies must stay the pinned ones for that: it has none.
+- `KIT=` brings the crate `sensus` along (`paths` of Cargo); `sensus-slint` has no `KIT=`, there move the pin. The crate's version and dependencies must stay the pinned ones for that: it has none.
 - No weak symbols: clang reads an undefined weak function through address 0 on this target, and the program ends. `ihu-slots.py` finds the moments an app has instead.
 - A program that fails a check is deleted by make. Keep `.DELETE_ON_ERROR:` and `ihu-a9-check.py` in `app.mk`.
 - `PackageID` identifies an app for ever: `ids.md`.

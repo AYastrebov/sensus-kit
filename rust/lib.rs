@@ -11,6 +11,7 @@
 //!   log, now, sleep
 //!
 //! It also brings what each Rust program needs once: the memory (heap.rs; the feature `pool` is for an app with very many small pieces), the end after a panic, and the two functions that unit.rs saves with.
+//! A program with another host than tile.cpp (the Slint apps) can use all but `app!`, `page`, and `sound` and `ask`, which need host/car: the host gives `host_log`, `host_fail`, `host_thread` and `tile_base`.
 //! host/tile.h has the rest of what an app may ask for. Everything here is for Qt's thread, but for `log`, `now`, `sleep`, `disk`, `sound`, `ask`, `Lock`, and `unit::save` and `load`.
 #![no_std]
 extern crate alloc;
@@ -45,11 +46,14 @@ pub fn wide(s: &str) -> Vec<u16> { s.encode_utf16().chain([0]).collect() }
 /* ---- the log, and the end after a panic ---- */
 
 static TAG: AtomicPtr<&'static str> = AtomicPtr::new(null_mut());
-#[doc(hidden)] pub fn set_tag(tag: &'static &'static str) { TAG.store(tag as *const _ as *mut _, Relaxed) }
+/// `app!` does it. A program with a host of its own calls it first of all.
+pub fn set_tag(tag: &'static &'static str) { TAG.store(tag as *const _ as *mut _, Relaxed) }
 fn tag() -> &'static str { unsafe { TAG.load(Relaxed).as_ref() }.copied().unwrap_or("app") }
 
 /// A line in the log, with the app's tag before it. Other apps can read the log and testers send theirs on: nothing private, so never the name of a file.
-pub fn log(s: &str) { unsafe { host_log(wide(&alloc::format!("[{}] {s}", tag())).as_ptr()) } }
+pub fn log(s: &str) { log_line(&alloc::format!("[{}] {s}", tag())) }
+/// The same for a program whose parts have tags of their own: "[net] connected"
+pub fn log_line(s: &str) { unsafe { host_log(wide(s).as_ptr()) } }
 
 static FAILED: AtomicBool = AtomicBool::new(false);
 /// Where it was is written down, but not the message: `unwrap` and `expect` put into it what the app had in hand, and that may be the user's.
