@@ -54,7 +54,7 @@ An app on the unit's home screen is a Qt program that talks to the unit's own us
 - **Qt.** Stand-ins for the Qt 5.1 functions that the host uses. They look for what would fail on a unit: a wrong place in a table of virtual functions, a connection to a slot that does not exist,
   OpenGL settings that are not put back.
 - **The HMI.** It opens the tile, gives the full screen and hides the app, and expects an answer each time. In the open tile the top 179 pixels belong to the unit: touches there do not reach the app.
-- **Threads.** A second thread is a second processor on the same memory. The two take turns of a few milliseconds.
+- **Threads.** A second thread is a second processor on the same memory. The two take turns of a few milliseconds. `tools/sim-test.py` tests that none of its instructions is lost or made twice by that.
 - **The unit's troubles.** Options play a blocked network, a full disk, no memory, a crash, a position, or a car that drives.
 
 **QML is not loaded.** An app in QML, such as the Stopwatch, shows an empty window here; `--signal` plays what its page would tell the program. Its tests show the pages in the PC's Qt 6 instead, which is newer than the unit's 5.1.

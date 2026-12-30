@@ -47,6 +47,37 @@ GL_SET = {'viewport': (0xBA2, 4), 'program': (0x8B8D, 1), 'array buffer': (0x889
 class StepError(Exception): pass
 
 
+REGS = [getattr(S.A, f'UC_ARM_REG_{r}') for r in 'R0 R1 R2 R3 R4 R5 R6 R7 R8 R9 R10 R11 R12 SP LR PC'.split()]
+
+
+def store_exclusive(b, thumb):
+    """the instruction in these 4 bytes -> (result register, address register, offset, value registers, bytes of each) of a STREX of any size, or None"""
+    if thumb:
+        a, c = struct.unpack('<2H', b)
+        if a & 0xFFF0 == 0xE840: return c >> 8 & 15, a & 15, (c & 255) * 4, (c >> 12,), 4
+        if a & 0xFFF0 == 0xE8C0 and c & 0xFE0 == 0xF40: return c & 15, a & 15, 0, (c >> 12,), 2 if c & 0x10 else 1
+        if a & 0xFFF0 == 0xE8C0 and c & 0xF0 == 0x70: return c & 15, a & 15, 0, (c >> 12, c >> 8 & 15), 4
+        return None
+    w = struct.unpack('<I', b)[0]
+    size = {0x01800F90: 4, 0x01A00F90: 8, 0x01C00F90: 1, 0x01E00F90: 2}.get(w & 0x0FF00FF0)
+    return size and (w >> 12 & 15, w >> 16 & 15, 0, (w & 15, (w & 15) + 1) if size == 8 else (w & 15,), min(size, 4))
+
+
+def run_a_while(u, pc, end, us):
+    """emu_start with a time limit, and one error of unicorn (2.1.4) mended. When the limit comes at a STREX, the store has been made, but the program counter
+    still points at it and its result may not be written. Made again from there, a lock that the thread has just taken looks taken by another: all wait for ever."""
+    A = S.A
+    u.emu_start(pc, end, timeout=us)
+    at, thumb = u.reg_read(A.UC_ARM_REG_PC), u.reg_read(A.UC_ARM_REG_CPSR) >> 5 & 1
+    s = at != end & ~1 and store_exclusive(bytes(u.mem_read(at, 4)), thumb)
+    if not s: return
+    result, to, offset, values, size = s
+    wanted = b''.join((u.reg_read(REGS[v]) & (1 << 8 * size) - 1).to_bytes(size, 'little') for v in values)
+    if bytes(u.mem_read(u.reg_read(REGS[to]) + offset, len(wanted))) != wanted: return
+    u.reg_write(REGS[result], 0)
+    u.reg_write(A.UC_ARM_REG_PC, at + 4 | thumb)
+
+
 class TileSim(S.Sim):
     def __init__(self, o):
         self.package = f'\\HDD3\\Qt\\0x{o.id:08X}\\'
@@ -119,7 +150,7 @@ class TileSim(S.Sim):
             while pc != end and not self.error and self.exit_code is None:
                 with self.turn:
                     reached.clear()
-                    try: u.emu_start(pc, end, timeout=4000)
+                    try: run_a_while(u, pc, end, 4000)
                     except S.UcError as e: self.error = self.error or f'a second thread stopped: {e} at pc {u.reg_read(A.UC_ARM_REG_PC):#x}'; self.failed(u, turns); return
                     pc = reached[0] if reached else u.reg_read(A.UC_ARM_REG_PC)
                     if in_stub(pc) and pc != end:               # a system call, not made yet

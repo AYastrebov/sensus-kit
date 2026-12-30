@@ -169,7 +169,7 @@ def new_app():
         w, h, iw, ih = map(int, re.match(r'(\d+) (\d+) (\d+)x(\d+)', size).groups())
         want = {'app_pane': (84, 62), 'icon': (84, 62), 'mini': (80, 60), 'tile': (176, 126)}[f]
         check(f'icons: {f} has its margin', (w, h) == (want[0],) * 2 and max(iw, ih) == want[1], size)
-    code, out = make('Fuel Log', '--id', '0xBE', '--author', 'A')
+    code, out = make('Fuel Log', '--id', '0xC2', '--author', 'A')
     check('new-app refuses a folder that is there', code and 'exists' in out, out)
     code, out = make('Fuel Book', '--id', '0xBF', '--author', 'A')
     check('new-app refuses the ID it has just given', code and 'taken by Fuel Log' in out, out)

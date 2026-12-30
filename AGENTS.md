@@ -24,6 +24,7 @@ Linux with clang, lld, llvm, make and uv; ImageMagick for icons.
 ```sh
 make -C OpenIHU/sdk libs         # once per clone
 python3 tools/test.py            # after a change to tools/, new-app.py or template/: a few seconds, every line PASS (usb is skipped: the packer is not here)
+tools/sim-test.py                # after a change to how sim/ runs threads, or a new unicorn: 2 PASS lines, some seconds
 tools/trial.py                   # after any change to host/, app.mk, template/ or sim/: 9 PASS lines, about a minute
 make -C ../sensus-stopwatch test KIT=$PWD    # then each app against this kit: 8 PASS lines
 make -C ../sensus-files test KIT=$PWD        # 12
