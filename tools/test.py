@@ -202,6 +202,15 @@ def cc():
         subprocess.run(['lld-link', '/machine:arm', '/subsystem:windows', '/entry:start', '/nodefaultlib', '/base:0x10000', '/fixed:no', f'/out:{tmp / "v.exe"}', str(tmp / 'v.o')], check=True, capture_output=True)
         n, out = tool(ROOT / 'tools/ihu-cc.py', '--check', tmp / 'v.exe')
         check(f'cc: {name}', bool(n) == (compiler == ('clang',)), out)
+    # a library in two parts: Rust without LTO, where a static of another crate may be read wrongly
+    for name, text in (('refuses Rust that is not one program', 'extern int _ZN3kit1XE; int f(void) { return _ZN3kit1XE; }'), ('Rust that is one', 'int _ZN3kit1XE; int f(void) { return _ZN3kit1XE; }')):
+        d = tmp / name.replace(' ', '-')
+        d.mkdir()
+        (d / 'r.c').write_text(text)
+        for a in (['-S', '-o', str(d / 'r.s')], ['-c', '-o', str(d / 'r.o')]): subprocess.run(['clang', *F, str(d / 'r.c'), *a], check=True)
+        subprocess.run(['llvm-ar', 'rcs', str(d / 'r.lib'), str(d / 'r.o')], check=True)
+        n, out = tool(ROOT / 'tools/ihu-cc.py', '--rust', d / 'r.lib', d / 'out.lib')
+        check(f'cc: {name}', ('is not one program' in out) if 'refuses' in name else n == 0, out)
     n, c = code('int f( {')
     check('cc: an error of the compiler is one', n and 'error' in str(c), c)
 

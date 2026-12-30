@@ -31,6 +31,15 @@ Read `kit/AGENTS.md` (or `AGENTS.md` here) for the rules that keep a unit workin
 
 An app that only needs a page has no `host/` at all.
 
+### The program in Rust
+
+For more than a few lines of logic. `new-app.py` makes the C kind; for Rust take out `host/*.c` and bring in `kit/tools/rust-trial/`: `Cargo.toml`, `Cargo.lock` and `src/lib.rs` (rename `trialapp` to the program's name in `app.conf`, without `.exe`),
+`armv7-ihu-ce7.json`, `.cargo/`, `rust-toolchain.toml`. It uses each part of the kit's crate `sensus` once; `sensus-files` is a whole app on it. The comments in `kit/rust/*.rs` are its reference.
+
+- `sensus::app! { MyApp, "tag", count_keep(n) => counted }` names the app, the tag of its log lines, and the functions of `host/page.def` with the method for each. The methods are called on the next beat, not inside the page's own work.
+- `page::set`, `set_text` for the page; `unit::later` and `load` for what must survive a restart; `unit::background` for what may take long, and `MyApp::with(|a| ...)` in its news.
+- The log says where a panic was, not its message, which may hold something of the user's.
+
 ## Testing
 
 `make test` builds, runs the real ARM program in the simulator and the page in the PC's Qt 6. `tests/run.py` uses `kit/sim/ihu_app.py`: `app.unit()` for a run of the program, `app.page()` for the page,

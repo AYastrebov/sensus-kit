@@ -132,6 +132,8 @@ def rust(library, out):
             assemble(pad(found[0].read_text().split('\n')), made[-1], ['clang', '--target=thumbv7-pc-windows-msvc', '-mcpu=cortex-a9', '-mfpu=neon-fp16', '-mthumb'])
         Path(out).unlink(missing_ok=True)
         subprocess.run(['llvm-ar', 'rcs', out, *made], check=True)
+    lost = re.findall(r'^\s*U ((?:_R|_ZN)\S+)', subprocess.run(['llvm-nm', '--undefined-only', out], capture_output=True, text=True, check=True).stdout, re.M)
+    if lost: sys.exit(f'ihu-cc: {library} is not one program ({lost[0]} is in another part of it): Cargo.toml needs lto = true and crate-type = ["staticlib"] alone')
     if names(library) != names(out): sys.exit(f'ihu-cc: the assembly of {library} is not what is in it')
 
 

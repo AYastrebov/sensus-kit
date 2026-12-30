@@ -1,0 +1,9 @@
+# What a Rust app of the kit is made with. An app names it in its own Cargo.toml: sensus = { path = "kit/rust" }
+[package]
+name = "sensus"
+version = "0.1.0"
+edition = "2021"
+license = "MIT"
+publish = false
+[lib]
+path = "lib.rs"

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: MIT
 //! What the head unit gives an app besides its screen: second threads, the date, and files that survive a power cut.
-use alloc::{boxed::Box, format, rc::Rc, vec, vec::Vec};
-use core::{cell::{Cell, RefCell, UnsafeCell}, ffi::c_void, sync::atomic::{AtomicBool, AtomicU32, Ordering::{Acquire, Relaxed, Release}}};
+use alloc::{boxed::Box, format, sync::Arc, vec, vec::Vec};
+use core::{cell::{RefCell, UnsafeCell}, ffi::c_void, sync::atomic::{AtomicBool, AtomicU32, Ordering::{Acquire, Relaxed, Release}}};
 
 extern "C" {
     #[link_name = "ihu_x_LoadLibraryW"] fn LoadLibraryW(name: *const u16) -> *mut c_void;
@@ -15,7 +15,7 @@ extern "C" {
 /* ---- threads ---- */
 
 /// The working thread's end of the line.
-pub struct Line { progress: AtomicU32, stop: AtomicBool, ready: AtomicBool }
+pub struct Line { progress: AtomicU32, stop: Arc<AtomicBool>, ready: AtomicBool }
 impl Line {
     pub fn progress(&self, n: u32) { self.progress.store(n, Relaxed) }
     /// Ask now and then in long work, and return early if so.
@@ -23,8 +23,8 @@ impl Line {
 }
 pub enum News<T> { Progress(u32), Done(T) }
 /// The GUI thread's end. Dropping it changes nothing: the work goes on.
-pub struct Task(Rc<Cell<bool>>);
-impl Task { pub fn stop(&self) { self.0.set(true) } }
+pub struct Task(Arc<AtomicBool>);
+impl Task { pub fn stop(&self) { self.0.store(true, Relaxed) } }
 
 struct Job<T, W> { line: Line, work: UnsafeCell<Option<W>>, result: UnsafeCell<Option<T>> }
 type Poll = Box<dyn FnMut() -> bool>; // false when finished
@@ -43,24 +43,23 @@ unsafe extern "C" fn run<T, W: FnOnce(&Line) -> T>(job: *mut c_void) -> u32 {
 /// Does `work` on another thread. `news` runs on the GUI thread, also while the tile is closed: with each new progress, and
 /// once with the result. Call this on the GUI thread, and keep everything of Slint out of `work`. None: no thread to be had.
 pub fn background<T: Send + 'static, W: FnOnce(&Line) -> T + Send + 'static>(work: W, mut news: impl FnMut(News<T>) + 'static) -> Option<Task> {
-    let line = Line { progress: AtomicU32::new(0), stop: AtomicBool::new(false), ready: AtomicBool::new(false) };
+    let stop = Arc::new(AtomicBool::new(false));
+    let line = Line { progress: AtomicU32::new(0), stop: stop.clone(), ready: AtomicBool::new(false) };
     let job = Box::into_raw(Box::new(Job { line, work: UnsafeCell::new(Some(work)), result: UnsafeCell::new(None) }));
     if unsafe { host_thread(run::<T, W>, job as *mut c_void) } == 0 {
         drop(unsafe { Box::from_raw(job) });
         return None;
     }
-    let (stop, seen) = (Rc::new(Cell::new(false)), Cell::new(0));
-    let asked = stop.clone();
+    let mut seen = 0;
     JOBS.0.borrow_mut().push(Box::new(move || {
         let line = unsafe { &(*job).line };
-        if asked.get() { line.stop.store(true, Relaxed) }
         if line.ready.load(Acquire) {
             let job = unsafe { Box::from_raw(job) };
             if let Some(t) = job.result.into_inner() { news(News::Done(t)) }
             return false;
         }
         let p = line.progress.load(Relaxed);
-        if p != seen.replace(p) { news(News::Progress(p)) }
+        if p != core::mem::replace(&mut seen, p) { news(News::Progress(p)) }
         true
     }));
     Some(Task(stop))

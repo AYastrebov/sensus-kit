@@ -11,7 +11,7 @@
 # make shots      tests/shots.py, if the app has one: pictures for its README
 #
 # What an app is made of: app.conf, qml/, icons/, LICENSE, THIRD-PARTY.md, and if it needs a program of its own host/*.c, host/*.cpp and
-# host/page.def (host/tile.h). With a Cargo.toml its Rust library is linked in too.
+# host/page.def (host/tile.h). With a Cargo.toml its Rust library is linked in too; the crate rust/ of the kit (`sensus`) has what such an app needs.
 # Before the include an app may set: OWN_OBJ (objects with rules of their own), OWN_CFLAGS (for host/*.c), CRT := start (it brings its own memcpy
 # and memset), LOG_NAME (the folder of its logs, if it is not the name without spaces), TEST_WITH (more for uv: --with pillow).
 KIT     ?= kit
@@ -40,6 +40,11 @@ ifneq ($(wildcard Cargo.toml),)
 RUST_LIB := target/armv7-ihu-ce7/release/$(PROGRAM).lib
 RUST    := build/$(PROGRAM)-rust.lib
 CRT     ?= start
+# with the crate `sensus` in Cargo.toml: its app.rs has the moments, and with KIT= it is taken from there too, not from the pinned kit
+ifneq ($(shell grep -s '^sensus *=' Cargo.toml),)
+MOMENTS := $(KIT)/rust/app.rs
+CARGO_KIT := $(if $(filter-out $(abspath kit),$(abspath $(KIT))),--config 'paths=["$(abspath $(KIT))/rust"]')
+endif
 endif
 # crt0 is OpenIHU's start with its memcpy and memset; start is ours without them, for an app whose Rust or C brings faster ones
 CRT     ?= crt0
@@ -56,8 +61,8 @@ pkg: $(EXE) $(QML) $(wildcard icons/*.png) app.conf LICENSE THIRD-PARTY.md
 	cp -r qml $(PKG)/
 	cp $(EXE) icons/*.png LICENSE THIRD-PARTY.md $(PKG)/
 	python3 $(KIT)/tools/ihu-manifest.py app.conf $(PKG)
-build/slots.inc: $(wildcard host/page.def) $(OWN_SRC) $(wildcard src/*.rs) $(KIT)/tools/ihu-slots.py | build
-	python3 $(KIT)/tools/ihu-slots.py host/page.def $@ $(OWN_SRC) $(wildcard src/*.rs)
+build/slots.inc: $(wildcard host/page.def Cargo.toml) $(OWN_SRC) $(wildcard src/*.rs) $(MOMENTS) $(KIT)/tools/ihu-slots.py | build
+	python3 $(KIT)/tools/ihu-slots.py host/page.def $@ $(OWN_SRC) $(wildcard src/*.rs) $(MOMENTS)
 build/tile.o: $(KIT)/host/tile.cpp build/slots.inc $(wildcard $(KIT)/host/*.h) app.conf Makefile $(KIT)/app.mk $(KIT)/tools/ihu-cc.py | build
 	$(CXX) $(IHU_CFLAGS) $(IDENTITY) -I$(KIT)/host -Ibuild $(CXX_FLAGS) -c $< -o $@
 build/own/%.c.o: host/%.c $(wildcard host/*.h $(KIT)/host/*.h) app.conf Makefile $(KIT)/app.mk $(KIT)/tools/ihu-cc.py | build
@@ -78,8 +83,8 @@ $(QT)/libihu_qt.a: $(KIT)/host/qt.imports $(IHU_SDK)/tools/ihu-cxximports.py | b
 ifdef RUST
 $(RUST): $(RUST_LIB) $(KIT)/tools/ihu-cc.py | build
 	$(SAFE) --rust $< $@
-$(RUST_LIB): $(KIT)/rust/rustflags.py $(wildcard src/*.rs $(KIT)/rust/*.rs) Cargo.toml Cargo.lock $(wildcard armv7-ihu-ce7.json .cargo/config.toml)
-	CARGO_ENCODED_RUSTFLAGS="$$(python3 $(KIT)/rust/rustflags.py)" cargo build --release
+$(RUST_LIB): $(KIT)/rust/rustflags.py $(wildcard src/*.rs $(KIT)/rust/*.rs $(KIT)/rust/Cargo.toml) Cargo.toml Cargo.lock $(wildcard armv7-ihu-ce7.json .cargo/config.toml)
+	CARGO_ENCODED_RUSTFLAGS="$$(python3 $(KIT)/rust/rustflags.py)" cargo build --release $(CARGO_KIT)
 endif
 $(EXE): $(OBJ) $(RUST) $(QT)/libihu_qt.a $(IHU_SDK)/lib/coredll.lib
 	$(LD) /machine:arm /filealign:0x1000 /subsystem:windows /entry:ihu_arm_entry /nodefaultlib /base:0x10000 /Brepro /map:build/$(PROGRAM).map \
