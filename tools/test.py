@@ -157,6 +157,7 @@ def new_app():
     check('new-app: makes one', code == 0 and 'still names' not in out, out)
     if code: return
     app = tmp / 'sensus-fuel-log'
+    check('new-app: one in C has nothing of Rust', not any((app / f).exists() for f in ('Cargo.toml', 'src', '.cargo')) and 'Rust' not in (app / 'THIRD-PARTY.md').read_text() + (app / 'AGENTS.md').read_text())
     read = lambda f: (app / f).read_text(encoding='utf-8')
     check('new-app: its names', all(t in read(f) for f, t in [('app.conf', 'ViewProcess     = fuellog.exe'), ('app.conf', '0x000000C0'), ('app.conf', 'PartNumber      = 99000192AA'), ('app.conf', 'Someone'),
                                                              ('README.md', '# Fuel Log for the Sensus'), ('README.md', 'Counts litres.'), ('qml/main.qml', 'text: "Fuel Log"'), ('LICENSE', 'Someone'),
@@ -173,6 +174,12 @@ def new_app():
     check('new-app refuses a folder that is there', code and 'exists' in out, out)
     code, out = make('Fuel Book', '--id', '0xC0', '--author', 'A')
     check('new-app refuses the ID it has just given', code and 'taken by Fuel Log' in out, out)
+    code, out = make('Loop', '--id', '0xC2', '--author', 'A', '--rust')
+    check('new-app refuses a name that Rust needs', code and 'Rust has another use' in out and not (tmp / 'sensus-loop').exists(), out)
+    code, out = make('Trip Log', '--id', '0xC2', '--author', 'Someone', '--rust')
+    app = tmp / 'sensus-trip-log'
+    check('new-app: one in Rust', code == 0 and 'name = "triplog"' in read('Cargo.toml') and 'name = "triplog"' in read('Cargo.lock') and "Rust's `core`" in read('THIRD-PARTY.md') and 'src/lib.rs' in read('AGENTS.md') and
+          sorted(p.name for p in (app / 'host').iterdir()) == ['page.def'], out)
 
 
 def cc():

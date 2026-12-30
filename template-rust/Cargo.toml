@@ -1,11 +1,11 @@
 [package]
-name = "trialapp"
+name = "@EXE@"
 version = "0.1.0"
 edition = "2021"
 license = "MIT"
 publish = false
 [lib]
-name = "trialapp"
+name = "@EXE@"
 crate-type = ["staticlib"]
 [dependencies]
 sensus = { path = "kit/rust" }

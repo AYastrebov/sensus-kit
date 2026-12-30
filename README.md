@@ -44,7 +44,7 @@ For a coding agent, `skills/sensus-kit` is the skill that does this and says how
 | `qml/` | Page parts that apps share: `Button.qml`. MIT |
 | `rust/` | For apps in Rust with a QML page: the crate `sensus` (the app and its moments, talk with the page, threads, saved records, files and USB sticks), and the build flags. MIT |
 | `app.mk` | The build of an app: its own Makefile is two lines. MIT |
-| `template/` | The app that `new-app.py` starts from. MIT |
+| `template/`, `template-rust/` | The app that `new-app.py` starts from, and its program in Rust for `--rust`. MIT |
 | `sim/` | The simulators: the real ARM program runs against stand-ins for Qt and the unit. [`sim/README.md`](sim/README.md) explains them. `ihu_app.py` is what an app's tests begin with |
 | `tools/` | The manifest, the icons, the check for the IHU 3.0's processor, `ihu-cc.py` (compiles with room for a fault of the unit's kernel), `ihu-slots.py` (MIT), and the kit's tests |
 | `site/`, `tools/ihu-site.py` | The landing page of an app, made from its `app.conf` and `site/page.json`; `.github/workflows/pages.yml` serves it with GitHub Pages. MIT, fonts under the OFL |
@@ -54,12 +54,12 @@ For a coding agent, `skills/sensus-kit` is the skill that does this and says how
 ## Tests
 
     python3 tools/test.py        # the tools: a few seconds
-    tools/trial.py               # makes an app from the template, builds and runs it: 9 PASS lines, about a minute
+    tools/trial.py               # makes an app in C and one in Rust, builds and runs them: 23 PASS lines, one to two minutes
 
 A pass says nothing about installing, starting from the launcher, or speed on a unit. After a change to the kit, run the tests of each app against it too:
 `make test KIT=../sensus-kit` in the app's folder.
 
 ## Licences
 
-What is linked or copied into an app is MIT, so an app can have any licence: `host/`, `qml/`, `rust/`, `app.mk`, `template/`, `tools/ihu-slots.py` and `skills/sensus-kit`; the files say so with
+What is linked or copied into an app is MIT, so an app can have any licence: `host/`, `qml/`, `rust/`, `app.mk`, `template/`, `template-rust/`, `tools/ihu-slots.py` and `skills/sensus-kit`; the files say so with
 `SPDX-License-Identifier: MIT`, and the text is in `host/LICENSE`. The simulators and the other tools are under the [GPL 3.0](LICENSE). `OpenIHU/sdk` is other people's, under MIT.

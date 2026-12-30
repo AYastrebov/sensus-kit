@@ -9,7 +9,7 @@ What every tile app for Volvo Sensus head units (IHU) shares: Windows CE 7 on AR
   An app's `host/page.def` names the signals of its page; `tools/ihu-slots.py` writes Qt's tables for them (`build/slots.inc`), since the unit has no moc.
 - `host/log.c`, `crash.c`, `guard.h`, `rt64.c`, `start.c`: the log, crash reports, the guard against endless restarts, 64-bit division, the C start-up without memcpy.
 - `host/qt51.h`, `qt.imports`: Qt 5.1.0 declared by hand, and the names taken from the unit's DLLs.
-- `app.mk`: the build of every app. `template/`: the app that `skills/sensus-kit/scripts/new-app.py` copies. `qml/`: shared page parts; an app's own file of the same name replaces one.
+- `app.mk`: the build of every app. `template/`: the app that `skills/sensus-kit/scripts/new-app.py` copies; with `--rust`, `template-rust/` over it. `qml/`: shared page parts; an app's own file of the same name replaces one.
 - `rust/`: the crate `sensus`, for an app written in Rust with a QML page: `app.rs` (the trait `App`, the macro `app!`), `page.rs`, `disk.rs`, `unit.rs`, and in `lib.rs` the memory, the log and the panic. `sensus-files` is the
   example. `sensus-slint` and `sensus-volvamp` do not have the crate yet and take `unit.rs` by its path: it must go on compiling alone, with `host_read` and `host_write` from their hosts. `rust/rustflags.py`: the flags.
 - `sim/ihu-tile-sim.py`: runs the real ARM program against stand-ins for Qt and the HMI. `ihu_app.py`: what an app's `tests/run.py` begins with. `ihu_logs.py`, `ihu_loop.py`, `ihu_trouble.py`:
@@ -27,7 +27,7 @@ Linux with clang, lld, llvm, make and uv; ImageMagick for icons.
 make -C OpenIHU/sdk libs         # once per clone
 python3 tools/test.py            # after a change to tools/, new-app.py or template/: a few seconds, every line PASS (usb is skipped: the packer is not here)
 tools/sim-test.py                # after a change to how sim/ runs threads, or a new unicorn: 2 PASS lines, some seconds
-tools/trial.py                   # after any change to host/, rust/, app.mk, template/ or sim/: 14 PASS lines, about a minute; the last five are `tools/rust-trial/`, an app on the crate
+tools/trial.py                   # after any change to host/, rust/, app.mk, template/ or sim/: 23 PASS lines, one to two minutes: an app in C, one in Rust, and `tools/rust-trial/`, which uses each part of the crate
 make -C ../sensus-stopwatch test KIT=$PWD    # then each app against this kit: 8 PASS lines
 make -C ../sensus-files test KIT=$PWD        # 13
 make -C ../sensus-nes test KIT=$PWD          # 42
@@ -62,5 +62,5 @@ A test must not depend on how fast the computer is: wait for what is on the scre
 
 ## Licences
 
-`host/`, `qml/`, `rust/`, `app.mk`, `template/`, `tools/ihu-slots.py` and `skills/sensus-kit` are MIT, because they end up in apps: every file there says so, and **no GPL code goes into them**. NES Player is GPL-2.0 and
+`host/`, `qml/`, `rust/`, `app.mk`, `template/`, `template-rust/`, `tools/ihu-slots.py` and `skills/sensus-kit` are MIT, because they end up in apps: every file there says so, and **no GPL code goes into them**. NES Player is GPL-2.0 and
 uses them; nothing of it or of QuickNES comes back here. The simulators and the other tools are GPL-3.0. SensusDoom (GPL-2.0) and SPAppstore (noncommercial) may be read for facts, but their code cannot be copied in.

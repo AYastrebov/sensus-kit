@@ -14,7 +14,7 @@ The package of each version is also on the [releases](../../releases) page, as t
 
 ## Building
 
-Linux with clang, lld, llvm, make and uv; ImageMagick for the icons.
+Linux with clang, lld, llvm, make and uv; ImageMagick for the icons@RUSTUP@.
 
     git clone --recursive https://github.com/@OWNER@/@REPO@
     make test          builds, then runs it in the simulator: every line must say PASS

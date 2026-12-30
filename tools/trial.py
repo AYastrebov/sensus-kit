@@ -1,43 +1,60 @@
 #!/usr/bin/env python3
 # SPDX-License-Identifier: MIT
-"""Does the kit still make an app that works? Makes one with new-app.py from template/, builds it against this kit as it is now,
-runs its tests in the simulator, and throws it away. The same again with the program of tools/rust-trial/, which uses the crate rust/.
-About a minute. Every line must say PASS; the kit's own test of host/, rust/, app.mk, template/ and sim/.
+"""Does the kit still make apps that work? Makes one in C and one in Rust with new-app.py, builds them against this kit as it is now, runs their
+tests in the simulator, and throws them away. The one in Rust then gets the program of tools/rust-trial/, which uses each part of the crate rust/.
+One to two minutes. Every line must say PASS; the kit's own test of host/, rust/, app.mk, both templates and sim/.
 
-  tools/trial.py [--keep]      --keep leaves the app in build/trial for a look"""
+  tools/trial.py [--keep]      --keep leaves the apps in build/trial for a look
+
+kit/ of an app is the last commit of this kit: after a change of the crate's name or version, commit before this."""
+import os
 import shutil
 import subprocess
 import sys
 import tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 
 KIT = Path(__file__).resolve().parents[1]
 keep = '--keep' in sys.argv
 tmp = KIT / 'build/trial' if keep else Path(tempfile.mkdtemp())
 shutil.rmtree(tmp, ignore_errors=True)
-app = tmp / 'sensus-trial-app'
-try:
-    p = subprocess.run([sys.executable, str(KIT / 'skills/sensus-kit/scripts/new-app.py'), 'Trial App', '--id', '0xB7', '--author', 'Nobody', '--trial', '--to', str(app)], capture_output=True, text=True)
-    if p.returncode: sys.exit(f'FAIL  new-app.py  {p.stdout}{p.stderr}')
-    p = subprocess.run(['make', '-C', str(app), 'test', f'KIT={KIT}'], capture_output=True, text=True)
-    lines = [ln for ln in p.stdout.splitlines() if ln.startswith(('PASS', 'FAIL'))]
-    print(*lines, sep='\n')
-    if p.returncode or len(lines) != 8 or any(ln.startswith('FAIL') for ln in lines):
-        print(p.stdout[-3000:], p.stderr[-3000:], sep='\n')
-        sys.exit(f'FAIL  the trial app: {len(lines)} results, exit code {p.returncode}')
-    p = subprocess.run(['make', '-C', str(app), 'dist', f'KIT={KIT}'], capture_output=True, text=True)
-    print('PASS  dist' if not p.returncode and (app / 'dist/trialapp-0.1.0-beta.zip').exists() else f'FAIL  dist  {p.stdout[-800:]}{p.stderr[-800:]}')
-    if p.returncode: sys.exit(1)
-    # the same app with a program in Rust. Its kit/ is the last commit of this kit, and KIT= must bring the crate as it is now
-    for d in ('host', 'build'): shutil.rmtree(app / d)
-    shutil.copytree(KIT / 'tools/rust-trial', app, dirs_exist_ok=True)
+
+
+def make(app, what):
+    p = subprocess.run(['make', '-C', str(app), what, f'KIT={KIT}'], capture_output=True, text=True)
+    return p.returncode, p.stdout, p.stderr
+
+
+def tests(app, name, want):
+    """-> did all `want` of them pass"""
+    code, out, err = make(app, 'test')
+    lines = [ln for ln in out.splitlines() if ln.startswith(('PASS', 'FAIL'))]
+    good = not code and len(lines) == want and all(ln.startswith('PASS') for ln in lines)
+    print(*(f'{ln[:4]}  {name}: {ln[4:].strip()}' for ln in lines), *([] if good else [out[-3000:], err[-3000:], f'FAIL  {name}: {len(lines)} results of {want}, exit code {code}']), sep='\n', flush=True)
+    return good
+
+
+def trial(name, *flags):
+    app = tmp / f'sensus-trial-app{"-rust" * bool(flags)}'
+    p = subprocess.run([sys.executable, str(KIT / 'skills/sensus-kit/scripts/new-app.py'), 'Trial App', '--id', '0xB7', '--author', 'Nobody', '--trial', '--to', str(app), *flags], capture_output=True, text=True)
+    if p.returncode: print(f'FAIL  {name}: new-app.py  {p.stdout}{p.stderr}'); return False
+    if not tests(app, name, 8): return False
+    code, out, err = make(app, 'dist')
+    good = not code and (app / 'dist/trialapp-0.1.0-beta.zip').exists()
+    print(f'PASS  {name}: dist' if good else f'FAIL  {name}: dist  {out[-800:]}{err[-800:]}', flush=True)
+    # what a build changes must not be in the repository: Cargo.lock too
+    left = subprocess.run(['git', '-C', str(app), 'diff', '--name-only', '--ignore-submodules'], capture_output=True, text=True).stdout.split()
+    if left: print(f'FAIL  {name}: the build changed {left}'); return False
+    if not good or not flags: return good
+    shutil.copytree(KIT / 'tools/rust-trial', app, dirs_exist_ok=True, copy_function=shutil.copy)      # with the time of now, or make and cargo see nothing new
     page = app / 'qml/main.qml'
     page.write_text(page.read_text().replace('signal counted(int number)', 'signal counted(int number)\n    signal named(string name)\n    signal placed2(int a, int b)\n    property string said: ""'))
-    p = subprocess.run(['make', '-C', str(app), 'test', f'KIT={KIT}'], capture_output=True, text=True)
-    lines = [ln for ln in p.stdout.splitlines() if ln.startswith(('PASS', 'FAIL'))]
-    print(*lines, sep='\n')
-    if p.returncode or len(lines) != 5 or any(ln.startswith('FAIL') for ln in lines):
-        print(p.stdout[-3000:], p.stderr[-3000:], sep='\n')
-        sys.exit(f'FAIL  the trial app in Rust: {len(lines)} results, exit code {p.returncode}')
+    return tests(app, 'crate', 5)
+
+
+try:
+    with ThreadPoolExecutor(2 if (os.cpu_count() or 1) >= 8 else 1) as pool: good = list(pool.map(lambda a: trial(*a), (('C',), ('Rust', '--rust'))))
+    sys.exit(not all(good))
 finally:
     if not keep: shutil.rmtree(tmp, ignore_errors=True)

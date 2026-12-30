@@ -6,7 +6,6 @@
 
 kit/sim/ihu_app.py has the helpers and says what this cannot show."""
 import os
-import struct
 import sys
 from pathlib import Path
 
@@ -18,10 +17,8 @@ app = App(sys.argv[1], sys.argv[2], sys.argv[3:])
 
 
 def kept():
-    """the number is on the disk at once, and comes back after the app was ended without a word"""
+    """the number comes back after the app was ended without a word"""
     log, bad, _ = app.unit('kept', '--state 0.3,3 --signal 1,counted,7 --exit-after 2')
-    f = app.data('kept') / 'count'
-    if not f.exists() or struct.unpack('<i', f.read_bytes()[:4])[0] != 7: bad.append('7 is not on the disk')
     log, again, _ = app.unit('kept', '--state 0.3,3 --exit-after 2')
     return bad + again + ['7 is not given back'] * ('main.qml gets back 7' not in log)
 

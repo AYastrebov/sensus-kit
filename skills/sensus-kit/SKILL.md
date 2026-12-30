@@ -1,6 +1,6 @@
 ---
 name: sensus-kit
-description: Start a new tile app for the Volvo Sensus head unit (IHU, Windows CE 7, Qt 5.1) in a repository of its own, with QML and C on the shared kit; change such an app, test it in the simulator, or prepare a release. Use for "new Sensus app", for work in a sensus-* app repository that has kit/, and for versions, tags and the beta and stable channels of these apps.
+description: Start a new tile app for the Volvo Sensus head unit (IHU, Windows CE 7, Qt 5.1) in a repository of its own, with QML and C or Rust on the shared kit; change such an app, test it in the simulator, or prepare a release. Use for "new Sensus app", for work in a sensus-* app repository that has kit/, and for versions, tags and the beta and stable channels of these apps.
 ---
 
 # Apps on sensus-kit
@@ -11,7 +11,7 @@ Read `kit/AGENTS.md` (or `AGENTS.md` here) for the rules that keep a unit workin
 ## A new app
 
 1. Pick a free PackageID from `0x50` to `0xFF`: `ids.md` in the kit lists those in use. Ask the person for the name, and for the ID if they have a wish. The ID can never change later.
-2. In the kit: `skills/sensus-kit/scripts/new-app.py "Fuel Log" --id 0xBC --author NAME --summary "What it does."` (`--owner` if the GitHub account is not the author).
+2. In the kit: `skills/sensus-kit/scripts/new-app.py "Fuel Log" --id 0xBC --author NAME --summary "What it does."` (`--owner` if the GitHub account is not the author; `--rust` for a program in Rust instead of C).
    It makes `../sensus-fuel-log`: page, program part, icons, tests, README, CHANGELOG, AGENTS.md, CI, and the kit pinned at the commit it is at now. It commits nothing and creates nothing on GitHub.
 3. `cd ../sensus-fuel-log && make test`: 8 lines, all PASS. Then change the app.
 4. Commit there, and commit `ids.md` in the kit. **Creating the GitHub repository and pushing are for the person to ask for.**
@@ -34,8 +34,8 @@ An app that only needs a page has no `host/` at all.
 
 ### The program in Rust
 
-For more than a few lines of logic. `new-app.py` makes the C kind; for Rust take out `host/*.c` and bring in `kit/tools/rust-trial/`: `Cargo.toml`, `Cargo.lock` and `src/lib.rs` (rename `trialapp` to the program's name in `app.conf`, without `.exe`),
-`armv7-ihu-ce7.json`, `.cargo/`, `rust-toolchain.toml`. It uses each part of the kit's crate `sensus` once; `sensus-files` is a whole app on it. The comments in `kit/rust/*.rs` are its reference.
+Choose it for more than a few lines of logic: `new-app.py ... --rust` (step 2 above) makes the same app with its program in `src/lib.rs`, on the kit's crate `sensus`. The comments in `kit/rust/*.rs` are its reference;
+`kit/tools/rust-trial/src/lib.rs` uses each part once, and `sensus-files` is a whole app on it. An app with Slint is another matter: `sensus-slint`.
 
 - `sensus::app! { MyApp, "tag", count_keep(n) => counted }` names the app, the tag of its log lines, and the functions of `host/page.def` with the method for each. The methods are called on the next beat, not inside the page's own work.
 - `page::set`, `set_text` for the page; `unit::later` and `load` for what must survive a restart; `unit::background` for what may take long, and `MyApp::with(|a| ...)` in its news.
