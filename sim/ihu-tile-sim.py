@@ -147,8 +147,9 @@ class TileSim(S.Sim):
         u.hook_add(S.UC_HOOK_MEM_INVALID, self.on_fault)
         S.cover(u)
         def turns(pc, end):
-            while pc != end and not self.error and self.exit_code is None:
+            while pc != end:
                 with self.turn:
+                    if self.error or self.exit_code is not None: return     # looked at in the turn: out of it, an error of the first thread may be there that its handler has not heard of yet
                     reached.clear()
                     try: run_a_while(u, pc, end, 4000)
                     except S.UcError as e: self.error = self.error or f'a second thread stopped: {e} at pc {u.reg_read(A.UC_ARM_REG_PC):#x}'; self.failed(u, turns); return
@@ -179,6 +180,7 @@ class TileSim(S.Sim):
 
     def failed(self, u, turns=None):
         fault, self.fault = self.fault, None
+        if self.over: self.error = self.over; return
         if not self.handler or u in self.telling: return                 # an error of the handler itself is the end
         A, error, self.error = S.A, self.error, None
         self.telling.append(u)
@@ -195,11 +197,12 @@ class TileSim(S.Sim):
             try: u.emu_start(self.handler, end)
             except S.UcError as e: self.error = self.error or f'the handler stopped: {e}'
         self.telling.remove(u)
-        if self.error == error: return                              # the other thread has ended the program meanwhile
+        if self.over: self.error = self.over; return                # the other thread has ended the program meanwhile, perhaps in the middle of a Sleep of this handler
         print(f'sim: the program was told of its error')
-        self.error = error + (f'; then in its handler: {self.error}' if self.error else '')
+        self.over = self.error = error + (f'; then in its handler: {self.error}' if self.error else '')
 
     handler, both, mended, slowed = 0, False, 0, False
+    over = None                                              # the error that has ended the program
     def crash(self, kind):
         fn = self.r32(self.r32(self.beats[0][2]) + 4 * 6)             # timerEvent, with a wrong object
         if kind == 'read': self.todo.append((fn, 0x10, self.args, 0, 0))
