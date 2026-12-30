@@ -5,6 +5,7 @@
   app = App(sys.argv[1], sys.argv[2])        the package folder and where the results go
   app.unit('name', '--state 0.3,3 ...')      the real ARM program in ihu-tile-sim.py -> the log, what is wrong in it, the unit's disk
   app.usual()                                {'a9': [...], 'a15', 'no-hmi', 'loop', 'trouble', 'logs'}: what every app must pass
+  app.words()                                names in the page that the unit's Qt 5.1 refuses
   page = app.page()                          main.qml in this computer's Qt 6, with a stand-in for the program
   app.report(results)                        PASS and FAIL lines; ends the run
 
@@ -79,6 +80,17 @@ class App:
                 'trouble': lambda: ihu_trouble.check(self.pkg, self.out / 'trouble'),
                 'logs': lambda: ihu_logs.check(self.pkg, self.out / 'logs')}
         return self.together(jobs)
+
+    def words(self):
+        """The unit's Qt 5.1 does not load a page that has one of JavaScript's old reserved words as a name; the PC's Qt does"""
+        old = ('abstract boolean byte char class double enum export extends final float goto implements int interface long native package private protected public short static super '
+               'synchronized throws transient volatile').replace(' ', '|')
+        bad = []
+        for f in sorted((self.pkg / 'qml').rglob('*.qml')):
+            text = re.sub(r'"(?:[^"\\\n]|\\.)*"|//[^\n]*|/\*.*?\*/', lambda m: '\n' * m[0].count('\n'), f.read_text(encoding='utf-8'), flags=re.S)
+            text = re.sub(r'\bproperty\s+(double|int)\b|\bsignal\s+\w+\([^)]*\)|(?<=\.)\w+', '', text)      # types, and what comes after a dot
+            bad += [f'{f.name}:{text[:m.start()].count(chr(10)) + 1}: {m[0]}' for m in re.finditer(rf'\b({old})\b', text)]
+        return bad
 
     def has(self, name, text): return [] if text in (self.out / name / 'log.txt').read_text() else [f'no {text!r} in the log']
 

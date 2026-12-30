@@ -13,7 +13,7 @@ Read `kit/AGENTS.md` (or `AGENTS.md` here) for the rules that keep a unit workin
 1. Pick a free PackageID from `0x50` to `0xFF`: `ids.md` in the kit lists those in use. Ask the person for the name, and for the ID if they have a wish. The ID can never change later.
 2. In the kit: `skills/sensus-kit/scripts/new-app.py "Fuel Log" --id 0xBC --author NAME --summary "What it does."` (`--owner` if the GitHub account is not the author; `--rust` for a program in Rust instead of C).
    It makes `../sensus-fuel-log`: page, program part, icons, tests, README, CHANGELOG, AGENTS.md, CI, and the kit pinned at the commit it is at now. It commits nothing and creates nothing on GitHub.
-3. `cd ../sensus-fuel-log && make test`: 8 lines, all PASS. Then change the app.
+3. `cd ../sensus-fuel-log && make test`: 9 lines, all PASS. Then change the app.
 4. Commit there, and commit `ids.md` in the kit. **Creating the GitHub repository and pushing are for the person to ask for.**
 
 ## What goes where in an app
@@ -21,14 +21,14 @@ Read `kit/AGENTS.md` (or `AGENTS.md` here) for the rules that keep a unit workin
 | To do this | Change |
 |---|---|
 | What is on the screen | `qml/main.qml`: `import QtQuick 2.0`, ES5 only, no QtQuick.Controls. The window covers the whole screen: draw only inside `placeX`, `placeY`, `placeWidth`, `placeHeight`, and the title in the `banner` above it |
-| How it looks | `kit/docs/design.md` first: colours, sizes, parts, icons and a list to check. The template still has the older look: take `Button.qml`, `Bar.qml`, `Panel.qml` and `icons/draw.py` from `sensus-files` |
+| How it looks | `kit/docs/design.md` first: colours, sizes, parts, icons and a list to check. A new app begins with that look; take `Bar.qml`, `Tick.qml` and `Panel.qml` from `sensus-files` when it needs them |
 | The page tells the program something | a signal on the root of `main.qml`, a line in `host/page.def` (`saved(int,QString)  note_save`), and the C function in `host/` |
 | The program tells the page something | `tile_set("name", 5)` or `tile_set_text`, for a property of the root |
 | Keep something over a restart | a file in `data\` under `tile_base()`, written at once: the unit ends apps without a word. `template/host/count.c` is the pattern |
 | Do something every 20 ms, at the start, when the app leaves the screen | a function `on_beat`, `on_start`, `on_shown` in `host/`: `kit/host/tile.h` lists them. No registration: the build finds them |
 | Work that may take long (a stick, the network) | a second thread, `host_thread`; talk to the page only from Qt's thread, in `on_beat` |
 | The name, the version, the IHU versions listed | `app.conf` |
-| The icons | a white line drawing (`kit/docs/design.md`): `icons/icon.svg`, then `kit/tools/ihu-icons.py icons/icon.svg icons` |
+| The icons | a white line drawing (`kit/docs/design.md`): `icons/src/icon.svg`, then `icons/draw.py`, whose first lines say how to run it. It draws the page's signs, plates and rows too |
 
 An app that only needs a page has no `host/` at all.
 

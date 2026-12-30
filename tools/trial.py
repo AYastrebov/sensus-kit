@@ -39,7 +39,7 @@ def trial(name, *flags):
     app = tmp / f'sensus-trial-app{"-rust" * bool(flags)}'
     p = subprocess.run([sys.executable, str(KIT / 'skills/sensus-kit/scripts/new-app.py'), 'Trial App', '--id', '0xB7', '--author', 'Nobody', '--trial', '--to', str(app), *flags], capture_output=True, text=True)
     if p.returncode: print(f'FAIL  {name}: new-app.py  {p.stdout}{p.stderr}'); return False
-    if not tests(app, name, 8): return False
+    if not tests(app, name, 9): return False
     code, out, err = make(app, 'dist')
     good = not code and (app / 'dist/trialapp-0.1.0-beta.zip').exists()
     print(f'PASS  {name}: dist' if good else f'FAIL  {name}: dist  {out[-800:]}{err[-800:]}', flush=True)

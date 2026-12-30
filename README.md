@@ -24,12 +24,12 @@ Apps in Rust with Slint, and their widgets, are in [sensus-slint](https://github
 
 ## A new app
 
-Linux with clang, lld, llvm, make and uv; ImageMagick for icons; rustup only for an app with Rust.
+Linux with clang, lld, llvm, make and uv; ImageMagick for the kit's own tests; rustup only for an app with Rust.
 
     git clone https://github.com/AYastrebov/sensus-kit && cd sensus-kit
     make -C OpenIHU/sdk libs
     skills/sensus-kit/scripts/new-app.py "Fuel Log" --id 0xBC --author YOU --summary "What it does."
-    cd ../sensus-fuel-log && make test          # 8 lines, all PASS
+    cd ../sensus-fuel-log && make test          # 9 lines, all PASS
     make run                                    # in the simulator, by hand
 
 That is a repository beside the kit, with a page (`qml/main.qml`), a small program part (`host/`), tests, a README and the kit pinned in `kit/`. `ids.md` lists the PackageIDs in use.
@@ -54,7 +54,7 @@ For a coding agent, `skills/sensus-kit` is the skill that does this and says how
 ## Tests
 
     python3 tools/test.py        # the tools: a few seconds
-    tools/trial.py               # makes an app in C and one in Rust, builds and runs them: 23 PASS lines, one to two minutes
+    tools/trial.py               # makes an app in C and one in Rust, builds and runs them: 25 PASS lines, one to two minutes
 
 A pass says nothing about installing, starting from the launcher, or speed on a unit. After a change to the kit, run the tests of each app against it too:
 `make test KIT=../sensus-kit` in the app's folder.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
 // @NAME@. The unit has Qt 5.1: QtQuick 2.0 and ES5 JavaScript only, no QtQuick.Controls.
 // The window covers the whole screen and is see-through; the kit's host/tile.cpp says which part of it is ours.
+// How it looks: kit/docs/design.md.
 import QtQuick 2.0
 
 Item {
@@ -27,48 +28,49 @@ Item {
         x: root.placeX; y: root.placeY - root.banner
         width: root.placeWidth; height: root.banner
         visible: root.banner > 0
-        color: "#181818"
-        Image { id: logo; x: 28; anchors.bottom: parent.bottom; anchors.bottomMargin: 14; source: "logo.png" }
+        // as the unit's own tiles: fine lines under a light edge
+        gradient: Gradient { GradientStop { position: 0; color: "#1b1b1b" } GradientStop { position: 0.6; color: "#0a0a0a" } }
+        Image { anchors.fill: parent; source: "pics/shade.png"; fillMode: Image.Tile }
+        Rectangle { width: parent.width; height: 1; color: "#3d3d3d" }
+        Image { id: logo; x: 32; anchors.verticalCenter: parent.verticalCenter; source: "logo.png" }
         Text {
-            anchors.left: logo.right; anchors.leftMargin: 20; anchors.verticalCenter: logo.verticalCenter
-            text: "@NAME@"; color: "#ffffff"; font.pixelSize: 44
+            anchors.left: logo.right; anchors.leftMargin: 26; anchors.verticalCenter: logo.verticalCenter
+            text: "@NAME@"; color: "#ffffff"; font.pixelSize: 36
         }
     }
 
     Rectangle {
         x: root.placeX; y: root.placeY
         width: root.placeWidth; height: root.placeHeight
-        color: "#181818"
+        color: "#000000"
         clip: true
+        Image { anchors.fill: parent; source: "pics/lines.png"; fillMode: Image.Tile; smooth: false }
 
         Text {
             id: number
             objectName: "number"
             anchors.horizontalCenter: parent.horizontalCenter
-            y: root.full ? 120 : 20
+            y: root.full ? 120 : 14
             text: root.count
             color: "#ffffff"
-            font.pixelSize: 144
+            font.pixelSize: 130
         }
-        Row {
+        Button {
+            objectName: "more"
             anchors.horizontalCenter: parent.horizontalCenter
-            anchors.top: number.bottom
-            anchors.topMargin: 20
-            spacing: 32
-            Button {
-                objectName: "more"
-                width: 300; height: 110
-                label: "Count"
-                base: "#1f7f48"
-                onTapped: { root.count += 1; root.counted(root.count) }
-            }
-            Button {
-                objectName: "fullScreen"
-                width: 300; height: 110
-                visible: !root.full
-                label: "Full screen"
-                onTapped: root.wantsFullScreen()
-            }
+            y: Math.round(number.y + number.height + 14)            // whole numbers, or the fine lines blur
+            width: 300; height: 110
+            pixels: 40
+            label: "Count"
+            onTapped: { root.count += 1; root.counted(root.count) }
+        }
+        Button {
+            objectName: "fullScreen"
+            x: parent.width - width - 24; y: parent.height - height - 16
+            width: 84
+            visible: !root.full
+            picture: "pics/full.png"
+            onTapped: root.wantsFullScreen()
         }
     }
 }

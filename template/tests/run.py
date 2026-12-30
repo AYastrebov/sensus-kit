@@ -30,7 +30,7 @@ def page():
     p.expect('at first', p.find('number').property('text'), '0')
     im = p.shot('tile')
     p.outside(im, (4, 600), (300, 315), (300, 900))
-    p.expect('inside the tile', im.pixelColor(12, 890).name(), '#181818')
+    p.expect('inside the tile', im.pixelColor(12, 890).name() in ('#000000', '#0a0a0a'), True)
     p.tap('more'); p.tap('more')
     p.expect('after two taps', p.find('number').property('text'), '2')
     p.tap('fullScreen')
@@ -43,7 +43,7 @@ def page():
     return p.result()
 
 
-results = app.together({'kept': kept})
+results = app.together({'kept': kept, 'words': app.words})
 results.update(app.usual())
 if not app.only or 'page' in app.only: results['page'] = page()     # last and here: Qt wants the first thread
 app.report(results)

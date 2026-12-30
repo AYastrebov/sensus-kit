@@ -168,8 +168,8 @@ def new_app():
     for f in ('app_pane', 'icon', 'mini', 'tile'):
         size = subprocess.run(['magick', str(app / f'icons/{f}.png'), '-format', '%w %h %@', 'info:'], capture_output=True, text=True).stdout
         w, h, iw, ih = map(int, re.match(r'(\d+) (\d+) (\d+)x(\d+)', size).groups())
-        want = {'app_pane': (84, 62), 'icon': (84, 62), 'mini': (80, 60), 'tile': (176, 126)}[f]
-        check(f'icons: {f} has its margin', (w, h) == (want[0],) * 2 and max(iw, ih) == want[1], size)
+        want = {'app_pane': 84, 'icon': 84, 'mini': 80, 'tile': 176}[f]
+        check(f'icons: {f} has its margin', (w, h) == (want,) * 2 and 0.5 < max(iw, ih) / want < 0.75, size)
     code, out = make('Fuel Log', '--id', '0xC2', '--author', 'A')
     check('new-app refuses a folder that is there', code and 'exists' in out, out)
     code, out = make('Fuel Book', '--id', '0xC0', '--author', 'A')

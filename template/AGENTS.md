@@ -5,7 +5,8 @@ A tile app for Volvo Sensus head units (IHU): Windows CE 7 on ARM, Qt 5.1.0, 768
 
 ## Layout
 
-- `qml/main.qml`: the page. `import QtQuick 2.0` and ES5 only. `Button.qml` comes from `kit/qml`; a file of the same name here would replace it.
+- `qml/main.qml`: the page. `import QtQuick 2.0` and ES5 only. **`kit/docs/design.md` says how it has to look**: read it before a change. `Button.qml` takes the place of the kit's older one.
+- `icons/src/*.svg`: the drawings. `icons/draw.py` makes the package's icons, `qml/logo.png` and `qml/pics/` of them, and the plates and lines of the page: its first lines say how to run it.
 @PROGRAM@
 - `app.conf`: name, ID and version, for the manifest and the program.
 - `tests/run.py`: the program in the simulator and the page in the PC's Qt, with `kit/sim/ihu_app.py`.

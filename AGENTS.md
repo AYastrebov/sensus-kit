@@ -21,14 +21,14 @@ What every tile app for Volvo Sensus head units (IHU) shares: Windows CE 7 on AR
 
 ## Build and test
 
-Linux with clang, lld, llvm, make and uv; ImageMagick for icons.
+Linux with clang, lld, llvm, make and uv; ImageMagick for the tests of the tools.
 
 ```sh
 make -C OpenIHU/sdk libs         # once per clone
 python3 tools/test.py            # after a change to tools/, new-app.py or template/: a few seconds, every line PASS (usb is skipped: the packer is not here)
 tools/sim-test.py                # after a change to how sim/ runs threads, or a new unicorn: 2 PASS lines, some seconds
-tools/trial.py                   # after any change to host/, rust/, app.mk, template/ or sim/: 23 PASS lines, one to two minutes: an app in C, one in Rust, and `tools/rust-trial/`, which uses each part of the crate
-make -C ../sensus-stopwatch test KIT=$PWD    # then each app against this kit: 8 PASS lines
+tools/trial.py                   # after any change to host/, rust/, app.mk, template/ or sim/: 25 PASS lines, one to two minutes: an app in C, one in Rust, and `tools/rust-trial/`, which uses each part of the crate
+make -C ../sensus-stopwatch test KIT=$PWD    # then each app against this kit: 9 PASS lines
 make -C ../sensus-files test KIT=$PWD        # 13
 make -C ../sensus-nes test KIT=$PWD          # 42
 ```

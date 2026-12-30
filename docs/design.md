@@ -5,8 +5,8 @@ An app should look as if it came with the unit. Follow this for every new app an
 The colours and sizes marked *unit* were measured on 2026-12-30 on the unit's own radio, settings and app screens, running in an emulator on a PC. The rest are our choices to go with them. **No car has shown this look yet**: a report about
 brightness, reflections or touch goes before anything written here.
 
-**Copy from [`sensus-files`](https://github.com/AYastrebov/sensus-files)**, which has nearly every part: `qml/Button.qml`, `Bar.qml` (how far a list is scrolled), `Tick.qml`, `Panel.qml` (a question or a progress), and `icons/draw.py`, which
-draws icons and surfaces. The kit's `template/` and its `qml/Button.qml` still have the older flat look: replace both in a new app.
+**A new app begins with this look**: the kit's `template/` has the banner, the ground, `qml/Button.qml` and `icons/draw.py`, which draws icons and surfaces. Copy the other parts from [`sensus-files`](https://github.com/AYastrebov/sensus-files)
+when you need them: `Bar.qml` (how far a list is scrolled), `Tick.qml`, `Panel.qml` (a question or a progress). The kit's own `qml/Button.qml` is the older flat one, kept for the apps that use it.
 
 ## Principles
 
@@ -115,7 +115,7 @@ Nothing blinks, moves by itself or asks for attention while the car may be drivi
 ## What the unit's old Qt does not take
 
 Qt 5.1.0: `import QtQuick 2.0`, ES5, no QtQuick.Controls, no `layer`, shader or blur for looks. **No old reserved word as a name** (`long`, `int`, `final`, `short`, ...): the page then does not load on the unit, while the PC's Qt shows it. The
-test `words` in the `tests/run.py` of `sensus-files` finds them: take it over.
+test `words` finds them: `app.words()` of `sim/ihu_app.py`, in every new app.
 
 ## Before a release
 

@@ -1,5 +1,5 @@
 {
-  "tint": "#d7bfff", "ink": "#25124a", "accent": "#5a34a8",
+  "tint": "#7fabc9", "ink": "#0f1c26", "accent": "#2f6690",
   "headline": "@NAME@ for your Volvo's Sensus screen",
   "lead": "@SUMMARY@",
   "hero": {"image": "icons/tile.png", "alt": "The icon of @NAME@"},

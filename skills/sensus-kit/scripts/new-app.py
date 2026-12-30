@@ -57,7 +57,7 @@ abstract become box do final gen macro override priv try typeof unsized virtual 
 if o.rust and exe in RESERVED: sys.exit(f'the name: Rust has another use for the word {exe}')
 if not o.summary.endswith('.'): o.summary += '.'
 swap = {'@NAME@': o.name, '@ID@': f'0x{o.id:08X}', '@PART@': f'99{o.id:06d}AA', '@EXE@': exe, '@AUTHOR@': o.author, '@OWNER@': owner, '@SUMMARY@': o.summary,
-        '@REPO@': app.name, '@VERSION@': '0.1.0-beta', '@YEAR@': str(datetime.date.today().year), '@LETTER@': o.name[0].upper(),
+        '@REPO@': app.name, '@VERSION@': '0.1.0-beta', '@YEAR@': str(datetime.date.today().year),
         '@PROGRAM@': RUST_PROGRAM if o.rust else C_PROGRAM, '@RUSTUP@': '; rustup, which brings the Rust of `rust-toolchain.toml`' if o.rust else '', '@RUST@': RUST_PARTS if o.rust else ''}
 
 shutil.copytree(KIT / 'template', app)
@@ -73,8 +73,7 @@ for f in app.rglob('*'):
     if left := re.findall(r'@[A-Z]+@', text): sys.exit(f'{f} still names {left}')
     f.write_text(text, encoding='utf-8')
 run = lambda *a, **k: subprocess.run(a, check=True, **k)
-run(sys.executable, str(KIT / 'tools/ihu-icons.py'), str(app / 'icons/icon.svg'), str(app / 'icons'))
-run('magick', '-background', 'none', '-density', '300', str(app / 'icons/icon.svg'), '-resize', '96x96', '-strip', str(app / 'qml/logo.png'))
+run('uv', 'run', '-q', '--no-project', '--python', '3.13', '--with', 'PySide6-Essentials', str(app / 'icons/draw.py'))
 
 # a repository with the kit pinned in kit/
 git = lambda *a: subprocess.run(['git', '-C', str(app), *a], check=True, capture_output=True, text=True).stdout.strip()
