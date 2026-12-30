@@ -57,4 +57,17 @@ def rust_panic():
     return bad
 
 
-app.report(app.together({'rust': rust, 'rust-early': rust_early, 'rust-kept': rust_kept, 'rust-full': rust_full, 'rust-panic': rust_panic}))
+def rust_sound():
+    log, bad, _ = app.unit('rust-sound', '--state 0.3,3 --signal 1,played,30 --close-at 4.5')
+    return wants(log, bad, '[trial] opens Good', '[trial] display Some(true)', '[trial] played 30, the last is 30, ours true', '[trial] given back true')
+
+
+def rust_ask():
+    """a call that ended the app is not made again, in this version"""
+    bad = app.unit('rust-ask', '--state 0.3,3 --signal 1,named,ask --signal 1.2,named,ask-and-end --exit-after 3')[1]
+    bad = [b for b in bad if 'panicked at' not in b and b != 'exit code 3']
+    log, again, _ = app.unit('rust-ask', '--state 0.3,3 --signal 1,named,ask --exit-after 2')
+    return wants(log, bad + again, '[trial] asked None')
+
+
+app.report(app.together({'rust': rust, 'rust-early': rust_early, 'rust-kept': rust_kept, 'rust-full': rust_full, 'rust-panic': rust_panic, 'rust-sound': rust_sound, 'rust-ask': rust_ask}))

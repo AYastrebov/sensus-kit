@@ -39,6 +39,10 @@ Choose it for more than a few lines of logic: `new-app.py ... --rust` (step 2 ab
 
 - `sensus::app! { MyApp, "tag", count_keep(n) => counted }` names the app, the tag of its log lines, and the functions of `host/page.def` with the method for each. The methods are called on the next beat, not inside the page's own work.
 - `page::set`, `set_text` for the page; `unit::later` and `load` for what must survive a restart; `unit::background` for what may take long, and `MyApp::with(|a| ...)` in its news.
+- `disk` for files and USB sticks, `Lock` for what two threads share. The crate's feature `pool` in Cargo.toml: faster memory for an app with tens of thousands of small pieces.
+- `sound::Output` for music, on a thread of its own: `open`, `put`, `whose`, `idle`, and `show` for the song on the driver display. The car gives its output to one app at a time, so handle `Open::Taken` and a `put` that says no.
+  Such an app has `Category = 1` in app.conf. `kit/host/car.h` has the same for C. No car has confirmed either yet; VolvAmp's `src/player.rs` is the example.
+- `ask::once("asking-NAME", || ...)` around a call into the unit's libraries that nobody has tried: if it ends the app, it is not made again in that version.
 - The log says where a panic was, not its message, which may hold something of the user's.
 
 ## Testing

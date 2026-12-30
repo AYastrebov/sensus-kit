@@ -1,3 +1,4 @@
 counted(int)      count_keep
 named(QString)    name_keep
 placed2(int,int)  two
+played(int)       play

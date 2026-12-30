@@ -10,7 +10,7 @@
 //!   }
 //!
 //! `Counter::with(|a| ...)` reaches it from the news of `unit::background`. Not from its own methods: it is in use there already, and the program ends.
-//! An app that needs another moment of host/tile.h (`on_draw`, `on_fast`, ...) writes that function itself.
+//! An app that needs another moment of host/tile.h (`on_draw`, `on_fast`, ...) writes that function itself, with `Counter::try_with`.
 use crate::{sleep, unit};
 use alloc::{boxed::Box, string::String, vec::Vec};
 use core::{cell::RefCell, mem::take};
@@ -34,6 +34,7 @@ unsafe impl<A> Sync for Slot<A> {} // Qt's thread only
 impl<A: App> Slot<A> {
     pub const fn new() -> Self { Slot { app: RefCell::new(None), waiting: RefCell::new(Vec::new()) } }
     pub fn with<R>(&self, f: impl FnOnce(&mut A) -> R) -> R { f(self.app.borrow_mut().as_mut().expect("the app has not started")) }
+    pub fn try_with<R>(&self, f: impl FnOnce(&mut A) -> R) -> Option<R> { self.app.try_borrow_mut().ok()?.as_mut().map(f) }
     pub fn later(&self, c: Call<A>) { self.waiting.borrow_mut().push(c) }
     /// What waits, in its order. Nothing, before the start or while the app is at work: then the next beat does it.
     fn turn(&self) {
@@ -55,7 +56,7 @@ impl<A: App> Slot<A> {
     }
     pub fn end(&self) {
         self.turn();
-        if let Ok(mut a) = self.app.try_borrow_mut() { if let Some(a) = a.as_mut() { a.end() } }
+        self.try_with(A::end);
         unit::flush()
     }
 }
@@ -81,6 +82,8 @@ pub fn wait(done: impl Fn() -> bool) -> bool {
         impl $app {
             /// For the news of a second thread; not from the app's own methods.
             #[allow(dead_code)] pub fn with<R>(f: impl FnOnce(&mut $app) -> R) -> R { SENSUS_APP.with(f) }
+            /// The same for a function that Qt may call at any moment. None: the app has not started, or is at work.
+            #[allow(dead_code)] pub fn try_with<R>(f: impl FnOnce(&mut $app) -> R) -> Option<R> { SENSUS_APP.try_with(f) }
         }
         #[no_mangle] pub extern "C" fn on_start() { $crate::set_tag(&$tag); SENSUS_APP.start() }
         #[no_mangle] pub extern "C" fn on_beat() { SENSUS_APP.beat() }

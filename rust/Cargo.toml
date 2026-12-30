@@ -5,5 +5,8 @@ version = "0.1.0"
 edition = "2021"
 license = "MIT"
 publish = false
+[features]
+# small pieces of memory come out of blocks that are kept until the app ends: for tens of thousands of them
+pool = []
 [lib]
 path = "lib.rs"

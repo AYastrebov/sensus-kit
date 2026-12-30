@@ -5,45 +5,35 @@
 //!   page          what the app tells the page
 //!   unit          second threads, the date, records that survive a power cut (unit.rs)
 //!   disk          files and USB sticks (disk.rs)
+//!   sound         the car's music output, and the song on the driver display (sound.rs)
+//!   ask           care with a call that nobody has tried on this unit
+//!   Lock          for what two threads share
 //!   log, now, sleep
 //!
-//! It also brings what each Rust program needs once: the memory, the end after a panic, and the two functions that unit.rs saves with.
-//! host/tile.h has the rest of what an app may ask for. Everything here is for Qt's thread, but for `log`, `now`, `sleep`, `disk`, and `unit::save` and `load`.
+//! It also brings what each Rust program needs once: the memory (heap.rs; the feature `pool` is for an app with very many small pieces), the end after a panic, and the two functions that unit.rs saves with.
+//! host/tile.h has the rest of what an app may ask for. Everything here is for Qt's thread, but for `log`, `now`, `sleep`, `disk`, `sound`, `ask`, `Lock`, and `unit::save` and `load`.
 #![no_std]
 extern crate alloc;
 mod app;
+pub mod ask;
 pub mod disk;
+mod heap;
+mod lock;
 pub mod page;
+pub mod sound;
 pub mod unit;
-pub use app::{wait, App};
+pub use {app::{wait, App}, lock::Lock};
 #[doc(hidden)] pub use {alloc::boxed::Box, app::{from_page, FromPage, Slot}};
 
 use alloc::vec::Vec;
-use core::{alloc::{GlobalAlloc, Layout}, panic::PanicInfo, ptr::null_mut, sync::atomic::{AtomicBool, AtomicPtr, Ordering::Relaxed}};
+use core::{panic::PanicInfo, ptr::null_mut, sync::atomic::{AtomicBool, AtomicPtr, Ordering::Relaxed}};
 
 extern "C" {
-    fn ihu_alloc(n: usize) -> *mut u8;
-    fn ihu_free(p: *mut u8);
     #[link_name = "ihu_x_GetTickCount"] fn GetTickCount() -> u32;
     #[link_name = "ihu_x_Sleep"] fn Sleep(ms: u32);
     fn host_log(utf16: *const u16);
     fn host_fail() -> !;
 }
-
-struct Heap;
-unsafe impl GlobalAlloc for Heap {
-    unsafe fn alloc(&self, l: Layout) -> *mut u8 {
-        let a = l.align().max(8);
-        let Some(n) = l.size().checked_add(a) else { return null_mut() };
-        let raw = ihu_alloc(n);
-        if raw.is_null() { return raw }
-        let p = raw.add(a - raw as usize % a);
-        *(p as *mut usize).sub(1) = raw as usize;
-        p
-    }
-    unsafe fn dealloc(&self, p: *mut u8, _: Layout) { ihu_free(*(p as *mut usize).sub(1) as *mut u8) }
-}
-#[global_allocator] static HEAP: Heap = Heap;
 
 /// Milliseconds since the unit started; compare with `wrapping_sub`.
 pub fn now() -> u32 { unsafe { GetTickCount() } }

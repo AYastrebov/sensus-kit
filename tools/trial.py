@@ -49,8 +49,8 @@ def trial(name, *flags):
     if not good or not flags: return good
     shutil.copytree(KIT / 'tools/rust-trial', app, dirs_exist_ok=True, copy_function=shutil.copy)      # with the time of now, or make and cargo see nothing new
     page = app / 'qml/main.qml'
-    page.write_text(page.read_text().replace('signal counted(int number)', 'signal counted(int number)\n    signal named(string name)\n    signal placed2(int a, int b)\n    property string said: ""'))
-    return tests(app, 'crate', 5)
+    page.write_text(page.read_text().replace('signal counted(int number)', 'signal counted(int number)\n    signal named(string name)\n    signal placed2(int a, int b)\n    signal played(int n)\n    property string said: ""'))
+    return tests(app, 'crate', 7)
 
 
 try:

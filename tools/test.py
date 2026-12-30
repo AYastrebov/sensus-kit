@@ -79,6 +79,11 @@ def a9():
         check(f'a9 check refuses {name}', code and 'lacks' in out, out)
     code, out = exe(*POOL, 0xF000, 0xFB9A, 0xF7FF, 0xFFFE)       # two calls, one after the other
     check('a9 check: a good one', code == 0 and 'OK' in out, out)
+    # 0xEEEEEEEF, "divided by 15", and the function behind it look like a vfma; at 0x11004 here
+    for name, words, good in (('knows a constant that is loaded', (0x4800, 0x4770, 0xEEEF, 0xEEEE, 0x4A69), 1), ('refuses one that nothing loads', (0xBF00, 0x4770, 0xEEEF, 0xEEEE, 0x4A69), 0),
+                              ('refuses one that code runs into', (0x4800, 0x3001, 0xEEEF, 0xEEEE, 0x4A69), 0)):
+        code, out = exe(*words)
+        check(f'a9 check {name}', (code == 0) == bool(good), out)
     code, out = tool(ROOT / 'tools/ihu-a9-check.py', tmp / 'nothing.exe')
     check('a9 check refuses a file that is not there', code and 'nothing.exe' in out, out)
     # a program that failed a check must be gone, or the next make takes it for good

@@ -5,7 +5,8 @@ vfnms). There such a program ends with an illegal instruction.
   ihu-a9-check.py app.exe
 
 It looks at every halfword of the code sections of the linked program, so nothing depends on finding where code and data begin. A constant
-that happens to look like one of these instructions is reported too; that has not happened yet."""
+between two functions may look like one of these instructions, such as 0xEEEEEEEF, which stands for "divided by 15". It is left out if an ldr points
+at it and no code can run into it; any other is reported."""
 import struct
 import sys
 from pathlib import Path
@@ -22,12 +23,29 @@ def code(b):
         if flags & 0x20 and min(size, raw): yield base + at, struct.unpack_from(f'<{min(size, raw) // 2}H', b, start)
 
 
+def constant(at, h, k):
+    """Is halfword k part of a word that is only ever loaded?"""
+    def loaded(w):
+        for i in range(max(w - 2050, 0), w):
+            pc = (at + 2 * i + 4) & ~3
+            if h[i] & 0xF800 == 0x4800 and pc + 4 * (h[i] & 0xFF) == at + 2 * w: return True
+            if h[i] == 0xF8DF and pc + (h[i + 1] & 0xFFF) == at + 2 * w: return True
+        return False
+    w = k - (at + 2 * k) % 4 // 2
+    if w < 2 or not loaded(w): return False
+    while w >= 4 and loaded(w - 2): w -= 2                               # the other constants before it
+    while w > 2 and h[w - 1] == 0xBF00: w -= 1                           # nop
+    a, b = h[w - 2], h[w - 1]
+    wide = a & 0xF800 == 0xF000 and b & 0xD000 == 0x9000 or a == 0xE8BD and b & 0x8000        # b.w, pop.w with pc
+    return bool(wide or b & 0xF800 == 0xE000 or b & 0xFF00 in (0xDE00, 0xBD00) or b & 0xFF87 == 0x4700)       # b, udf, pop with pc, bx
+
+
 def found(at, h):
     for k in range(len(h) - 1):
         a, b = h[k], h[k + 1]
         what = 'divide' if a & 0xFFD0 == 0xFB90 and b & 0xF0F0 == 0xF0F0 else 'fused multiply-add' if a & 0xFFB0 in (0xEEA0, 0xEE90) and b & 0x0E10 == 0x0A00 else None
         # the second half of a call (BL) may look like the first half of a divide
-        if what and not (k and h[k - 1] & 0xF800 == 0xF000 and a & 0xD000 == 0xD000): yield at + 2 * k, what
+        if what and not (k and h[k - 1] & 0xF800 == 0xF000 and a & 0xD000 == 0xD000) and not constant(at, h, k): yield at + 2 * k, what
 
 
 def main():

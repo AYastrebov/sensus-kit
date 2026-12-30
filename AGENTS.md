@@ -10,8 +10,9 @@ What every tile app for Volvo Sensus head units (IHU) shares: Windows CE 7 on AR
 - `host/log.c`, `crash.c`, `guard.h`, `rt64.c`, `start.c`: the log, crash reports, the guard against endless restarts, 64-bit division, the C start-up without memcpy.
 - `host/qt51.h`, `qt.imports`: Qt 5.1.0 declared by hand, and the names taken from the unit's DLLs.
 - `app.mk`: the build of every app. `template/`: the app that `skills/sensus-kit/scripts/new-app.py` copies; with `--rust`, `template-rust/` over it. `qml/`: shared page parts; an app's own file of the same name replaces one.
-- `rust/`: the crate `sensus`, for an app written in Rust with a QML page: `app.rs` (the trait `App`, the macro `app!`), `page.rs`, `disk.rs`, `unit.rs`, and in `lib.rs` the memory, the log and the panic. `sensus-files` is the
-  example. `sensus-slint` and `sensus-volvamp` do not have the crate yet and take `unit.rs` by its path: it must go on compiling alone, with `host_read` and `host_write` from their hosts. `rust/rustflags.py`: the flags.
+- `rust/`: the crate `sensus`, for an app written in Rust with a QML page: `app.rs` (the trait `App`, the macro `app!`), `page.rs`, `disk.rs`, `unit.rs`, `sound.rs`, `ask.rs`, `lock.rs`, `heap.rs` (the feature `pool`), and in `lib.rs` the log and the panic. `sensus-files` is the
+  small example, `sensus-volvamp` the large one. `sensus-slint` does not have the crate yet and takes `unit.rs` by its path: it must go on compiling alone, with `host_read` and `host_write` from its host. `rust/rustflags.py`: the flags.
+- `host/car/`, with `host/car.h`: the car's music output, the driver display, and `may_ask` for calls that nobody has tried on a unit. `app.mk` makes a library of it, so an app that calls none of it has none of it in its program.
 - `sim/ihu-tile-sim.py`: runs the real ARM program against stand-ins for Qt and the HMI. `ihu_app.py`: what an app's `tests/run.py` begins with. `ihu_logs.py`, `ihu_loop.py`, `ihu_trouble.py`:
   the three checks that every app must pass. `ihu_look.py`, `ihu_cover.py`: for Slint apps. `sim/README.md` explains them for people: change it with their options.
 - `site/` and `tools/ihu-site.py` (MIT): the look and the maker of every app's landing page; `.github/workflows/pages.yml` puts it on GitHub Pages for an app. After a change, make the three apps' pages (`make -C ../sensus-files site KIT=$PWD`) and look at them.
@@ -27,13 +28,14 @@ Linux with clang, lld, llvm, make and uv; ImageMagick for the tests of the tools
 make -C OpenIHU/sdk libs         # once per clone
 python3 tools/test.py            # after a change to tools/, new-app.py or template/: a few seconds, every line PASS (usb is skipped: the packer is not here)
 tools/sim-test.py                # after a change to how sim/ runs threads, or a new unicorn: 2 PASS lines, some seconds
-tools/trial.py                   # after any change to host/, rust/, app.mk, template/ or sim/: 25 PASS lines, one to two minutes: an app in C, one in Rust, and `tools/rust-trial/`, which uses each part of the crate
+tools/trial.py                   # after any change to host/, rust/, app.mk, template/ or sim/: 27 PASS lines, one to two minutes: an app in C, one in Rust, and `tools/rust-trial/`, which uses each part of the crate
 make -C ../sensus-stopwatch test KIT=$PWD    # then each app against this kit: 9 PASS lines
 make -C ../sensus-files test KIT=$PWD        # 13
-make -C ../sensus-nes test KIT=$PWD          # 42
+make -C ../sensus-nes test KIT=$PWD          # 48
+make -C ../sensus-volvamp test KIT=$PWD      # 32, the one with sound from the kit
 ```
 
-`host/` is linked into every app: **a change there is not done until all three apps pass against it.** The simulator runs the real ARM program against stand-ins. A pass says nothing about
+`host/` is linked into every app: **a change there is not done until all these apps pass against it.** The simulator runs the real ARM program against stand-ins. A pass says nothing about
 installing, starting from the launcher, or speed on a unit, and the simulator forgives a wrong Qt signature. Say "simulator only" of anything until somebody reports a run in a car, with the IHU version.
 A test must not depend on how fast the computer is: wait for what is on the screen or in the log, and leave a run some seconds after the last thing it checks.
 
@@ -52,7 +54,7 @@ A test must not depend on how fast the computer is: wait for what is on the scre
 - Imports must exist on the unit. `ihu-check.py` runs in the build and refuses compiler helpers and relocations the unit lacks; **it cannot tell whether a name exists on a unit**: compare a new line in
   `host/qt.imports` or a new `GetProcAddressW` with a unit's export list.
 - `host/qt51.h` declares Qt 5.1.0 by hand. Check any addition against the 5.1.0 source: a wrong virtual order crashes only on the unit.
-- **Which unit:** `host/log.c` tells an IHU 3.0 from a 3.2 by the display driver (`\\Windows\\DDI_SGX.dll` or `DDI_RGX.dll`, as Homebrew does; a 3.1 counts as a 3.2, nobody has looked at one) and writes it as the log's second line. A call that was only read in a 3.2's firmware (car signals, the sound's owner, the night setting) is made only where `unit_car_calls()` says yes: on a 3.2's kind, or after the user's word (`unit_allow`). Resolve such a function at run time, never in `qt.imports`. The simulator plays the others with `--unit 3.0` and `--unit none`; `ihu_logs.py` checks the line.
+- **Which unit:** `host/log.c` tells an IHU 3.0 from a 3.2 by the display driver (`\\Windows\\DDI_SGX.dll` or `DDI_RGX.dll`, as Homebrew does; a 3.1 counts as a 3.2, nobody has looked at one) and writes it as the log's second line. A call that was only read in a 3.2's firmware (car signals, the sound's owner, the driver display, the night setting) is made only where `unit_car_calls()` says yes: on a 3.2's kind, or after the user's word (`unit_allow`). Resolve such a function at run time, never in `qt.imports`. The simulator plays the others with `--unit 3.0` and `--unit none`; `ihu_logs.py` checks the line.
 - Rust is one program, made with LTO: `lto = true` and `crate-type = ["staticlib"]` alone, or Cargo leaves LTO out without a word. With `+no-movt` LLVM reads a `static` of another crate as if its value were its address;
   `rustflags.py` has the flag against that, and `ihu-cc.py --rust` refuses a library in parts.
 - `KIT=` brings the crate `sensus` along (`paths` of Cargo), but not a `unit.rs` that an app takes by its path. The crate's version and dependencies must stay the pinned ones for that: it has none.

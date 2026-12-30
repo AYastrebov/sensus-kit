@@ -50,6 +50,8 @@ endif
 CRT     ?= crt0
 OWN_SRC := $(sort $(wildcard host/*.c host/*.cpp))
 OBJ     := $(addprefix build/,tile.o log.o crash.o rt64.o $(CRT).o ihulib.o entry.o) $(patsubst host/%,build/own/%.o,$(OWN_SRC)) $(OWN_OBJ)
+# host/car.h: a library, so that a program has only what it calls of it
+CAR     := build/car.lib
 IDENTITY := -DAPP_NAME='L"$(NAME)"' -DLOG_NAME='L"$(LOG_NAME)"' -DEXE_NAME='"$(PROGRAM).exe"' -DVERSION='L"$(VERSION)"'
 CXX_FLAGS := -std=c++17 -fno-exceptions -fno-rtti -fno-threadsafe-statics
 # the kit's page parts, then the app's own: a file of the same name is the app's
@@ -71,6 +73,11 @@ build/own/%.cpp.o: host/%.cpp $(wildcard host/*.h $(KIT)/host/*.h) app.conf Make
 	$(CXX) $(IHU_CFLAGS) $(IDENTITY) -I$(KIT)/host $(CXX_FLAGS) $(OWN_CFLAGS) -c $< -o $@
 build/%.o: $(KIT)/host/%.c $(KIT)/host/log.h Makefile $(KIT)/app.mk $(KIT)/tools/ihu-cc.py | build
 	$(CC) $(IHU_CFLAGS) -c $< -o $@
+build/car/%.o: $(KIT)/host/car/%.c $(wildcard $(KIT)/host/*.h) Makefile $(KIT)/app.mk $(KIT)/tools/ihu-cc.py
+	@mkdir -p $(@D)
+	$(CC) $(IHU_CFLAGS) -c $< -o $@
+$(CAR): $(patsubst $(KIT)/host/%.c,build/%.o,$(wildcard $(KIT)/host/car/*.c))
+	rm -f $@ && llvm-ar rcs $@ $^
 build/%.o: $(IHU_SDK)/crt/%.c Makefile $(KIT)/tools/ihu-cc.py | build
 	$(CC) $(IHU_CFLAGS) -c $< -o $@
 build/entry.o: $(IHU_SDK)/crt/entry.s | build
@@ -86,9 +93,9 @@ $(RUST): $(RUST_LIB) $(KIT)/tools/ihu-cc.py | build
 $(RUST_LIB): $(KIT)/rust/rustflags.py $(wildcard src/*.rs $(KIT)/rust/*.rs $(KIT)/rust/Cargo.toml) Cargo.toml Cargo.lock $(wildcard armv7-ihu-ce7.json .cargo/config.toml)
 	CARGO_ENCODED_RUSTFLAGS="$$(python3 $(KIT)/rust/rustflags.py)" cargo build --release $(CARGO_KIT)
 endif
-$(EXE): $(OBJ) $(RUST) $(QT)/libihu_qt.a $(IHU_SDK)/lib/coredll.lib
+$(EXE): $(OBJ) $(RUST) $(CAR) $(QT)/libihu_qt.a $(IHU_SDK)/lib/coredll.lib
 	$(LD) /machine:arm /filealign:0x1000 /subsystem:windows /entry:ihu_arm_entry /nodefaultlib /base:0x10000 /Brepro /map:build/$(PROGRAM).map \
-	  /merge:.rdata=.data /out:$@ $(OBJ) $(RUST) $(QT)/libihu_qt.a $(QT)/Qt5Core.lib $(QT)/Qt5Gui.lib $(QT)/Qt5Quick.lib \
+	  /merge:.rdata=.data /out:$@ $(OBJ) $(RUST) $(CAR) $(QT)/libihu_qt.a $(QT)/Qt5Core.lib $(QT)/Qt5Gui.lib $(QT)/Qt5Quick.lib \
 	  $(IHU_SDK)/lib/libihu_coredll.a $(IHU_SDK)/lib/coredll.lib
 	python3 $(IHU_SDK)/tools/ihu-cefix.py $@
 	python3 $(IHU_SDK)/tools/ihu-check.py $@

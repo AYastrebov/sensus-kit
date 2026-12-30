@@ -42,7 +42,7 @@ For a coding agent, `skills/sensus-kit` is the skill that does this and says how
 |---|---|
 | `host/` | The view program, `tile.cpp`: the Qt window, the handshake with the unit's home screen, the log, crash reports, and the guard against endless restarts. `tile.h` says what an app can add. MIT |
 | `qml/` | Page parts that apps share: `Button.qml`. MIT |
-| `rust/` | For apps in Rust with a QML page: the crate `sensus` (the app and its moments, talk with the page, threads, saved records, files and USB sticks), and the build flags. MIT |
+| `rust/` | For apps in Rust with a QML page: the crate `sensus` (the app and its moments, talk with the page, threads, saved records, files and USB sticks, the car's music output and the driver display), and the build flags. MIT |
 | `app.mk` | The build of an app: its own Makefile is two lines. MIT |
 | `template/`, `template-rust/` | The app that `new-app.py` starts from, and its program in Rust for `--rust`. MIT |
 | `sim/` | The simulators: the real ARM program runs against stand-ins for Qt and the unit. [`sim/README.md`](sim/README.md) explains them. `ihu_app.py` is what an app's tests begin with |

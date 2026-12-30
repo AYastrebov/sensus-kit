@@ -496,6 +496,29 @@ class TileSim(S.Sim):
         self.soon('sound', 1, int(not self.car('busy')))
         return 1
     music_asked = music_gone = False
+    def q_GetInstance_QVICIFBuiltInDIM(self, *_): return 0x7007
+    def q_Initialize_QVICIFBuiltInDIM(self, *_): return 0
+
+    def dim_text(self, p):
+        """a QVICIF_Common_String: its place and its length, with the 0 at the end"""
+        at, n = self.r32(p), self.r32(p + 4)
+        b = bytes(self.rd(at, n)) if n else b'\0'
+        if b[-1:] != b'\0' or b'\0' in b[:-1]: self.problem(f'a text for the driver display without its end: {b!r}')
+        return b[:-1].decode()
+
+    def q_RequestSetNowPlayingInfo_QVICIFBuiltInDIM(self, this, *args):
+        """the driver display takes it only from the app that has the sound; the picture as the unit's DIMManager wants it"""
+        if this != 0x7007: self.problem('the driver display: called without its object')
+        *lines, picture = (self.dim_text(p) for p in args[:5])
+        size = ''
+        if picture:
+            b = self.root.joinpath(*(n for n in picture.split('\\') if n)).read_bytes()
+            size = f' {len(b)} {b[:2].decode()}'
+            if not 8 <= len(b) <= 153599: self.problem(f'the picture for the driver display has {len(b)} bytes')
+        if not self.music_asked: self.problem('the driver display: said without the sound')
+        print('sim: the driver display shows', ' | '.join(lines) + size, flush=True)
+        return 1
+
     def q_RequestAudioOutputEntertainment_QVICIFResourceStat(self, *_):
         if self.music_gone: self.problem('the music output is asked for while another has just got it')
         if self.music_asked: return 1                                    # an app that plays asks again and again
