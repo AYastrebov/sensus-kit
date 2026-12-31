@@ -6,7 +6,7 @@ a simulator, and a script that starts a new app in a repository of its own. On L
 > [!CAUTION]
 > Unofficial software can permanently damage a head unit. You use this at your own risk, without any warranty. Use the apps only while parked.
 
-**State:** the view program in `host/` has run in one car, an IHU 3.2, in Files 0.1.2-beta and Booboink 0.2.0-beta. Stopwatch, NES Player and Jelly, on the same program, have run in the simulator only, and nothing here has run on a 3.0 or 3.1.
+**State:** the view program in `host/` has run in one car, an IHU 3.2, in Files 0.1.2-beta and Booboink 0.2.0-beta. The driver in Gamepad was reported to work in one car, without details. The other apps were tried on a PC only, and so was the crate `sensus`. Nothing here is known to have run on a 3.0 or 3.1.
 Its forerunner, the host of Slint Showcase 0.1.0, ran in one car with an IHU 3.2.
 
 ## The apps that use it
@@ -14,12 +14,15 @@ Its forerunner, the host of Slint Showcase 0.1.0, ran in one car with an IHU 3.2
 | App | Repository | What it adds to the kit |
 |---|---|---|
 | Stopwatch | [sensus-stopwatch](https://github.com/AYastrebov/sensus-stopwatch) | a page, and 150 lines that keep the time on the disk |
-| Files | [sensus-files](https://github.com/AYastrebov/sensus-files) | a page, and a Rust library that does all that touches files |
+| Files | [sensus-files](https://github.com/AYastrebov/sensus-files) | a page, and a Rust part on the crate `sensus` that does all that touches files |
 | NES Player | [sensus-nes](https://github.com/AYastrebov/sensus-nes) | a page, an emulator on a second thread, sound, and its picture in OpenGL over the page |
 | Jelly | [sensus-jelly](https://github.com/AYastrebov/sensus-jelly) | a page, and a soft body on springs, drawn in OpenGL ES |
 | Booboink | [sensus-boink](https://github.com/AYastrebov/sensus-boink) | the same for two panels on a dress form; for adults |
+| VolvAmp | [sensus-volvamp](https://github.com/AYastrebov/sensus-volvamp) | a music player with Winamp3 skins, in Rust on the crate `sensus`: sound, the driver display, its picture in OpenGL |
+| Gamepad | [sensus-gamepad](https://github.com/AYastrebov/sensus-gamepad) | a driver for an Xbox pad, in Rust, a page that shows the pad, and two files for games |
+| Quake II | [sensus-quake2](https://github.com/AYastrebov/sensus-quake2) | a whole game engine in C, with an OpenGL ES 3 context of its own, sound, touch and pad; GPL-2.0-or-later |
 
-Each pins the kit as a git submodule in `kit/`, so a tag of an app always builds the same program. The packages for cars are in [sensus-apps](https://github.com/AYastrebov/sensus-apps).
+Each pins the kit as a git submodule in `kit/`, so a tag of an app always builds the same program. The packages for cars are in [sensus-apps](https://github.com/AYastrebov/sensus-apps), but for Gamepad, an alpha on its own releases page.
 Apps in Rust with Slint, and their widgets, are in [sensus-slint](https://github.com/AYastrebov/sensus-slint).
 
 ## A new app
@@ -54,7 +57,7 @@ For a coding agent, `skills/sensus-kit` is the skill that does this and says how
 ## Tests
 
     python3 tools/test.py        # the tools: a few seconds
-    tools/trial.py               # makes an app in C and one in Rust, builds and runs them: 25 PASS lines, one to two minutes
+    tools/trial.py               # makes an app in C and one in Rust, builds and runs them: 27 PASS lines, one to two minutes
 
 A pass says nothing about installing, starting from the launcher, or speed on a unit. After a change to the kit, run the tests of each app against it too:
 `make test KIT=../sensus-kit` in the app's folder.

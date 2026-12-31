@@ -151,6 +151,8 @@ def new_app():
     """on a copy of the kit, since it adds to ids.md; `tools/trial.py` builds and runs what it makes"""
     kit = tmp / 'sensus-kit'
     shutil.copytree(ROOT, kit, ignore=shutil.ignore_patterns('build', 'target', 'dist', '__pycache__', 'lib'), symlinks=True)
+    ids = kit / 'ids.md'      # 0xC0 and 0xC2 are free in the copy, whoever has them by now
+    ids.write_text(re.sub(r'^\| `0xC[02]` .*\n', '', ids.read_text(), flags=re.M))
     make = lambda *a: tool(kit / 'skills/sensus-kit/scripts/new-app.py', *a)
     made = lambda: sorted(p.name for p in tmp.glob('sensus-*'))
     for name, said, args in [('no author', 'required', ('Fuel Log', '--id', '0xC0')), ("another app's ID", 'taken by Homebrew', ('Fuel Log', '--id', '0xC1', '--author', 'A')),
