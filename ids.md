@@ -30,3 +30,4 @@ Other people's are as of 2026-12-27, from aaayd's store and the projects named: 
 | `0xBC` | Jelly | [sensus-jelly](https://github.com/AYastrebov/sensus-jelly) |
 | `0xBD` | Booboink | [sensus-boink](https://github.com/AYastrebov/sensus-boink) |
 | `0xBE` | VolvAmp | [sensus-volvamp](https://github.com/AYastrebov/sensus-volvamp) |
+| `0xC2` | Quake II | [sensus-quake2](https://github.com/AYastrebov/sensus-quake2) |
