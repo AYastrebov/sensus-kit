@@ -39,3 +39,4 @@ Other people's are as of 2027-01-01, from aaayd's store and the projects named: 
 | `0xBD` | Booboink | [sensus-boink](https://github.com/AYastrebov/sensus-boink) |
 | `0xBE` | VolvAmp | [sensus-volvamp](https://github.com/AYastrebov/sensus-volvamp) |
 | `0xC2` | Quake II | [sensus-quake2](https://github.com/AYastrebov/sensus-quake2) |
+| `0xC3` | Gracenote Restore | [sensus-gracenote-restore](https://github.com/AYastrebov/sensus-gracenote-restore) |
